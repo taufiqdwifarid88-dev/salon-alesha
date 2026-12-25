@@ -119,8 +119,6 @@ table tbody tr:hover { background: var(--accent-light); }
   <nav class="flex-1 space-y-1">
     <div onclick="switchTab('dashboard', this)" class="menu-item active"><i class="fa-solid fa-chart-pie w-5 text-center"></i><span class="menu-text">Dashboard</span></div>
     <div onclick="switchTab('customers', this)" class="menu-item"><i class="fa-solid fa-users w-5 text-center"></i><span class="menu-text">Customers</span></div>
-    <div onclick="switchTab('insights', this)" class="menu-item"><i class="fa-solid fa-robot w-5 text-center"></i><span class="menu-text">AI Insight</span></div>
-    <div onclick="switchTab('analytics', this)" class="menu-item"><i class="fa-solid fa-chart-line w-5 text-center"></i><span class="menu-text">Analytics</span></div>
     <div onclick="switchTab('products', this)" class="menu-item"><i class="fa-solid fa-bag-shopping w-5 text-center"></i><span class="menu-text">Products</span></div>
     <div onclick="switchTab('settings', this)" class="menu-item"><i class="fa-solid fa-gear w-5 text-center"></i><span class="menu-text">Settings</span></div>
   </nav>
@@ -176,8 +174,8 @@ table tbody tr:hover { background: var(--accent-light); }
           </div>
           <div id="notifList" class="max-h-80 overflow-y-auto p-2 flex flex-col gap-1"></div>
           <div class="p-3 border-t border-slate-100 dark:border-slate-700 text-center bg-slate-50 dark:bg-slate-800">
-            <button onclick="switchTab('analytics', document.querySelectorAll('.menu-item')[3]); toggleNotif();" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition">
-              Lihat Selengkapnya <i class="fa-solid fa-arrow-right ml-1 text-[10px]"></i>
+            <button onclick="switchTab('customers', document.querySelectorAll('.menu-item')[1]); toggleNotif();" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition">
+              Lihat Pelanggan <i class="fa-solid fa-arrow-right ml-1 text-[10px]"></i>
             </button>
           </div>
         </div>
@@ -429,24 +427,6 @@ table tbody tr:hover { background: var(--accent-light); }
     </div>
   </div>
 
-  <div id="tab-insights" class="tab-content">
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4">
-      <div>
-        <div class="flex items-center gap-3 mb-2">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
-            <i class="fa-solid fa-brain"></i>
-          </div>
-          <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white">Deep AI Insight</h2>
-        </div>
-        <p class="text-sm text-slate-400 font-medium">Analisis mendalam adaptif berdasarkan data dan performa saat ini.</p>
-      </div>
-      <button onclick="refreshInsights()" class="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-indigo-500 transition flex items-center gap-2">
-        <i class="fa-solid fa-rotate"></i> Refresh Analysis
-      </button>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="ai-deep-container"></div>
-  </div>
-
   <div id="tab-products" class="tab-content">
     <div class="max-w-3xl mx-auto">
       <div class="card mb-6">
@@ -478,56 +458,6 @@ table tbody tr:hover { background: var(--accent-light); }
             <tbody id="treatmentList" class="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-700 dark:text-slate-300 font-medium"></tbody>
           </table>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="tab-analytics" class="tab-content">
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="card lg:col-span-2">
-        <div class="flex items-center gap-2 mb-5">
-          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white text-xs shadow-lg shadow-indigo-500/20">
-            <i class="fa-solid fa-lightbulb"></i>
-          </div>
-          <h3 class="font-bold text-slate-800 dark:text-white">Saran Pengembangan Analytics</h3>
-        </div>
-        <div class="space-y-4 text-sm text-slate-600 dark:text-slate-300">
-          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50">
-            <p class="font-bold text-slate-800 dark:text-white mb-1">1. Revenue Forecast Mingguan</p>
-            <p>Tambahkan prediksi omzet 7-30 hari ke depan berdasarkan tren harian agar analytics benar-benar membantu perencanaan operasional.</p>
-          </div>
-          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50">
-            <p class="font-bold text-slate-800 dark:text-white mb-1">2. Repeat vs New Customer</p>
-            <p>Pisahkan pelanggan baru dan pelanggan kembali untuk melihat kualitas retensi, bukan hanya total pelanggan aktif.</p>
-          </div>
-          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50">
-            <p class="font-bold text-slate-800 dark:text-white mb-1">3. Service Profitability</p>
-            <p>Tampilkan layanan paling ramai, layanan paling menguntungkan, dan layanan yang performanya rendah agar keputusan promosi lebih tepat.</p>
-          </div>
-          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50">
-            <p class="font-bold text-slate-800 dark:text-white mb-1">4. Idle Hour Opportunity</p>
-            <p>Analisis jam sepi untuk rekomendasi promo slot kosong, penyesuaian staffing, atau bundling treatment.</p>
-          </div>
-        </div>
-      </div>
-      <div class="card h-full">
-        <div class="flex items-center gap-2 mb-5">
-          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white text-xs shadow-lg shadow-emerald-500/20">
-            <i class="fa-solid fa-chart-line"></i>
-          </div>
-          <h3 class="font-bold text-slate-800 dark:text-white">Prioritas Implementasi</h3>
-        </div>
-        <ul class="space-y-3 text-sm text-slate-600 dark:text-slate-300">
-          <li class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20">
-            <span class="font-bold">Tinggi:</span> repeat customer rate, top service profitability.
-          </li>
-          <li class="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20">
-            <span class="font-bold">Menengah:</span> forecast omzet mingguan dan alert penurunan performa.
-          </li>
-          <li class="p-3 rounded-xl bg-violet-50 dark:bg-violet-500/10 border border-violet-100 dark:border-violet-500/20">
-            <span class="font-bold">Lanjutan:</span> cohort pelanggan, heatmap reservasi, staffing recommendation.
-          </li>
-        </ul>
       </div>
     </div>
   </div>
@@ -565,7 +495,7 @@ table tbody tr:hover { background: var(--accent-light); }
         <h3 class="font-bold text-slate-800 dark:text-white mb-1">Data Management</h3>
         <p class="text-xs text-slate-400 mb-6">Kelola sumber data dan export.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button onclick="exportCSV()" class="flex items-center justify-center gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:border-indigo-500 transition">
+          <button onclick="exportCSV(true)" class="flex items-center justify-center gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:border-indigo-500 transition">
             <i class="fa-solid fa-download text-indigo-500"></i> Export All Data
           </button>
           <button onclick="initDashboard(false); showToast('Data berhasil dimuat ulang', 'success')" class="flex items-center justify-center gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:border-indigo-500 transition">
@@ -622,24 +552,42 @@ function switchTab(tabId, element) {
   document.getElementById('tab-' + tabId).classList.add('active');
   document.querySelectorAll('.menu-item').forEach(el => { el.classList.remove('active'); el.classList.add('text-slate-600'); });
   element.classList.add('active'); element.classList.remove('text-slate-600');
-  const titles = { dashboard: 'Dashboard Overview', customers: 'Customer Database', insights: 'Deep AI Insight', analytics: 'Analytics', products: 'Product Management', settings: 'System Settings' };
+  const titles = { dashboard: 'Dashboard Overview', customers: 'Customer Database', products: 'Product Management', settings: 'System Settings' };
   document.getElementById('pageTitle').textContent = titles[tabId] || 'Dashboard';
   document.getElementById('dateFilterContainer').style.display = (tabId === 'products' || tabId === 'settings') ? 'none' : 'flex';
   document.getElementById('presetFilters').style.display = (tabId === 'products' || tabId === 'settings') ? 'none' : 'flex';
   if(window.innerWidth < 1024) { document.getElementById('sidebar').classList.remove('open'); document.getElementById('mobileOverlay').classList.remove('open'); }
 }
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 function formatRp(n) { return new Intl.NumberFormat('id-ID').format(Math.round(n || 0)); }
 function cleanNum(s) { return parseInt(String(s ?? '').replace(/[^0-9]/g, '')) || 0; }
-function getStandardDate(dateStr) {
-  if (!dateStr) return '1970-01-01';
-  const d = new Date(dateStr);
-  if (!isNaN(d.getTime())) return new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString().split('T')[0];
-  return dateStr;
+function toLocalISO(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 function parseDateSafe(dateStr) {
   if (!dateStr) return null;
-  const d = new Date(dateStr);
+  if (dateStr instanceof Date) return isNaN(dateStr.getTime()) ? null : dateStr;
+  const s = String(dateStr).trim();
+  const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  const d = new Date(s);
   return isNaN(d.getTime()) ? null : d;
+}
+function getStandardDate(dateStr) {
+  const d = parseDateSafe(dateStr);
+  return d ? toLocalISO(d) : '1970-01-01';
 }
 
 // baca jam-menit langsung dari field Jam (ISO "1899-12-30T09:03:48.000Z" atau "09:03")
@@ -772,8 +720,11 @@ async function initDashboard(isSilent = false) {
     isFirstLoad = false;
     populateServiceFilter(globalData);
     updateLastSyncLabel();
-    applyDefaultPresetOnFirstLoad();
-    applyFilter();
+    if (!document.getElementById('filterStart').value && !document.getElementById('filterEnd').value) {
+      setPresetRange('30d');
+    } else {
+      applyFilter();
+    }
     if(!isSilent) { loadTreatments(); showToast('Data berhasil dimuat', 'success'); }
   } catch(e) {
     if(!isSilent) showToast('Gagal memuat data: ' + e.message, 'error');
@@ -789,7 +740,7 @@ function toggleAutoRefresh(element) {
 function getFilterPeriod(data) {
   const startInput = document.getElementById('filterStart').value;
   const endInput = document.getElementById('filterEnd').value;
-  if (startInput && endInput) return { start: new Date(startInput + 'T00:00:00'), end: new Date(endInput + 'T00:00:00') };
+  if (startInput && endInput) return { start: parseDateSafe(startInput), end: parseDateSafe(endInput) };
   if (!data.length) {
     const today = new Date();
     return { start: new Date(today.getFullYear(), today.getMonth(), 1), end: today };
@@ -808,9 +759,11 @@ function shiftMonth(date, deltaMonths) {
 }
 function getComparisonWindow(period) { return { start: shiftMonth(period.start, -1), end: shiftMonth(period.end, -1) }; }
 function isDateWithin(dateObj, start, end) {
-  if (!dateObj) return false;
+  if (!dateObj || !start || !end) return false;
   const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
-  return d >= start.getTime() && d <= end.getTime();
+  const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+  const e = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+  return d >= s && d <= e;
 }
 function setPresetRange(type) {
   const today = new Date();
@@ -821,18 +774,13 @@ function setPresetRange(type) {
   else if (type === 'thisMonth') { start = new Date(today.getFullYear(), today.getMonth(), 1); end = today; }
   else if (type === 'lastMonth') { start = new Date(today.getFullYear(), today.getMonth() - 1, 1); end = new Date(today.getFullYear(), today.getMonth(), 0); }
   else if (type === 'clear') { document.getElementById('filterStart').value = ''; document.getElementById('filterEnd').value = ''; activePeriod = null; syncPresetButtons(type); applyFilter(); return; }
-  document.getElementById('filterStart').value = start.toISOString().split('T')[0];
-  document.getElementById('filterEnd').value = end.toISOString().split('T')[0];
+  document.getElementById('filterStart').value = toLocalISO(start);
+  document.getElementById('filterEnd').value = toLocalISO(end);
   activePeriod = { start, end };
   syncPresetButtons(type);
   applyFilter();
 }
 function syncPresetButtons(active) { document.querySelectorAll('.preset-chip').forEach(btn => btn.classList.toggle('active', btn.dataset.preset === active)); }
-function applyDefaultPresetOnFirstLoad() {
-  const start = document.getElementById('filterStart').value;
-  const end = document.getElementById('filterEnd').value;
-  if (!start && !end) setPresetRange('30d');
-}
 function applyFilter() {
   const selectedService = dom.serviceFilter().value;
   const period = getFilterPeriod(globalData);
@@ -861,7 +809,6 @@ function computeHealthScore(totalTx, totalCustomers, avgSpend, topServiceShare) 
   const txScore = Math.min(30, totalTx * 1.2);
   const custScore = Math.min(25, totalCustomers * 1.5);
   const spendScore = Math.min(25, avgSpend / 20000);
-  const mixScore = Math.max(0, 20 - Math.max(0, topServiceShare - 65));
   return Math.max(0, Math.min(100, Math.round(txScore + custScore + spendScore)));
 }
 function renderTopServiceTable(treatMap, totalTx) {
@@ -979,28 +926,79 @@ function generateQuickInsights(data, revenue, custMap, treatMap) {
   document.getElementById('quick-ai-1').innerHTML = `<div class="flex items-start gap-3"><div class="w-6 h-6 rounded-full bg-emerald-200 dark:bg-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 text-[10px] mt-0.5"><i class="fa-solid fa-check"></i></div><div><p class="text-sm font-semibold text-emerald-800 dark:text-emerald-300 leading-relaxed">Pelanggan setia dominan</p><p class="text-[11px] text-emerald-600/80 dark:text-emerald-400/70 mt-1">${totalCust} pelanggan unik dengan rata-rata ${avgVisit}x kunjungan. Fokus pada retensi.</p></div></div>`;
   document.getElementById('quick-ai-2').innerHTML = `<div class="flex items-start gap-3"><div class="w-6 h-6 rounded-full bg-blue-200 dark:bg-blue-500/30 flex items-center justify-center text-blue-700 dark:text-blue-300 text-[10px] mt-0.5"><i class="fa-solid fa-lightbulb"></i></div><div><p class="text-sm font-semibold text-blue-800 dark:text-blue-300 leading-relaxed">Layanan terpopuler: ${topService ? topService[0] : '-'}</p><p class="text-[11px] text-blue-600/80 dark:text-blue-400/70 mt-1">${topService && data.length ? Math.round(topService[1]/data.length*100) : 0}% dari total transaksi. Pertimbangkan bundling.</p></div></div>`;
   document.getElementById('quick-ai-3').innerHTML = `<div class="flex items-start gap-3"><div class="w-6 h-6 rounded-full bg-violet-200 dark:bg-violet-500/30 flex items-center justify-center text-violet-700 dark:text-violet-300 text-[10px] mt-0.5"><i class="fa-solid fa-chart-simple"></i></div><div><p class="text-sm font-semibold text-violet-800 dark:text-violet-300 leading-relaxed">Opportunity upsell</p><p class="text-[11px] text-violet-600/80 dark:text-violet-400/70 mt-1">Avg transaction Rp ${formatRp(avgSpend)}. Upsell treatment premium bisa naikkan 20-30%.</p></div></div>`;
-  document.getElementById('ai-deep-container').innerHTML = `<div class="card !bg-gradient-to-br !from-emerald-500/5 !to-teal-500/5 dark:!from-emerald-500/10 dark:!to-teal-500/10 border-emerald-100 dark:border-emerald-500/20"><div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-users text-emerald-500"></i><h4 class="font-bold text-slate-800 dark:text-white">Customer Segmentation</h4></div><p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Berdasarkan frekuensi dan nominal transaksi, ${Math.round(totalCust*0.2)} pelanggan (20%) merupakan high-value segment yang menyumbang ~${Math.round(revenue*0.6)} (est. 60%) revenue. Targetkan program loyalty eksklusif untuk segmen ini.</p></div><div class="card !bg-gradient-to-br !from-indigo-500/5 !to-violet-500/5 dark:!from-indigo-500/10 dark:!to-violet-500/10 border-indigo-100 dark:border-indigo-500/20"><div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-clock text-indigo-500"></i><h4 class="font-bold text-slate-800 dark:text-white">Operational Efficiency</h4></div><p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Peak hour terdeteksi pada jam sibuk. Optimalkan staffing pada slot waktu tersebut. Consider open slot diskon 10% pada jam sepi untuk meratakan beban kerja dan meningkatkan utilitas.</p></div><div class="card !bg-gradient-to-br !from-amber-500/5 !to-orange-500/5 dark:!from-amber-500/10 dark:!to-orange-500/10 border-amber-100 dark:border-amber-500/20"><div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-bag-shopping text-amber-500"></i><h4 class="font-bold text-slate-800 dark:text-white">Product Mix Strategy</h4></div><p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Diversifikasi layanan masih bisa ditingkatkan. Jika kategori 'Lainnya' >15%, review katalog dan konsolidasikan penamaan treatment agar reporting lebih akurat dan cross-selling lebih terukur.</p></div><div class="card !bg-gradient-to-br !from-rose-500/5 !to-pink-500/5 dark:!from-rose-500/10 dark:!to-pink-500/10 border-rose-100 dark:border-rose-500/20"><div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-bullseye text-rose-500"></i><h4 class="font-bold text-slate-800 dark:text-white">Revenue Forecast</h4></div><p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Dengan trend saat ini, projected revenue bulan depan estimasi Rp ${formatRp(Math.round(revenue * 1.08))} (+8% MoM asumsi seasonality normal). Monitor weekly untuk koreksi prediksi.</p></div>`;
 }
-function refreshInsights() { showToast('Memperbarui analisis AI...', 'info'); setTimeout(() => { applyFilter(); showToast('Analisis AI diperbarui', 'success'); }, 800); }
 async function loadTreatments() {
+  const tbody = document.getElementById('treatmentList');
   try {
-    const res = await fetch(SHEETS_URL + '?action=get_layanan');
+    const res = await fetch(SHEETS_URL + '?action=get_layanan&cacheBust=' + Date.now());
     const data = await res.json();
-    document.getElementById('treatmentList').innerHTML = data.map(item => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/20 transition"><td class="px-5 py-4 font-bold text-slate-700 dark:text-slate-200">${item}</td><td class="px-5 py-4 text-right"><button onclick="deleteTreatment('${item.replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-lg text-[11px] font-bold hover:bg-rose-100 transition"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button></td></tr>`).join('');
-  } catch(e) { console.error(e); }
+    const list = Array.isArray(data) ? data : [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-slate-400">Belum ada data treatment</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(item => {
+      const safe = escapeHtml(item);
+      return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/20 transition"><td class="px-5 py-4 font-bold text-slate-700 dark:text-slate-200">${safe}</td><td class="px-5 py-4 text-right"><button data-name="${safe}" onclick="deleteTreatment(this.dataset.name)" class="px-3 py-1.5 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-lg text-[11px] font-bold hover:bg-rose-100 transition"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button></td></tr>`;
+    }).join('');
+  } catch(e) {
+    console.error(e);
+    tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-rose-500">Gagal memuat database layanan</td></tr>';
+  }
 }
-function addTreatment() { const val = document.getElementById('newTreatment').value.trim(); if(!val) return showToast('Nama treatment tidak boleh kosong', 'error'); showToast('Treatment "' + val + '" ditambahkan (simulasi)', 'success'); document.getElementById('newTreatment').value = ''; }
-function deleteTreatment(name) { if(confirm('Hapus treatment "' + name + '"?')) showToast('Treatment "' + name + '" dihapus (simulasi)', 'info'); }
+async function addTreatment() {
+  const inp = document.getElementById('newTreatment');
+  const val = inp.value.trim();
+  if (!val) return showToast('Nama treatment tidak boleh kosong', 'error');
+  const btn = document.getElementById('btnAddTreat');
+  const oldHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyimpan...';
+  btn.disabled = true;
+  try {
+    const res = await fetch(SHEETS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'add_layanan', nama: val })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    inp.value = '';
+    await loadTreatments();
+    showToast('Treatment "' + val + '" berhasil disimpan ke cloud', 'success');
+  } catch(e) {
+    console.error(e);
+    showToast('Gagal menyimpan treatment ke server', 'error');
+  } finally {
+    btn.innerHTML = oldHtml;
+    btn.disabled = false;
+  }
+}
+async function deleteTreatment(name) {
+  if (!confirm('Hapus treatment "' + name + '" dari menu kasir?')) return;
+  const tbody = document.getElementById('treatmentList');
+  tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-slate-400 italic">Menghapus layanan...</td></tr>';
+  try {
+    const res = await fetch(SHEETS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'delete_layanan', nama: name })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    await loadTreatments();
+    showToast('Treatment "' + name + '" dihapus dari cloud', 'success');
+  } catch(e) {
+    console.error(e);
+    showToast('Gagal menghapus treatment dari server', 'error');
+    await loadTreatments();
+  }
+}
 function buildCsvRow(arr) { return arr.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','); }
-function getFilteredExportData() { return filteredDashboardData.length ? filteredDashboardData : globalData; }
-function exportCSV() {
-  const source = getFilteredExportData();
+function getFilteredExportData() { return filteredDashboardData; }
+function exportCSV(exportAll = false) {
+  const source = exportAll ? globalData : getFilteredExportData();
   if(!source.length) return showToast('Tidak ada data untuk diexport', 'error');
   const headers = Object.keys(source[0]);
-  const csv = [buildCsvRow(headers), ...source.map(row => buildCsvRow(headers.map(h => row[h] || '')))].join('\n');
+  const csv = [buildCsvRow(headers), ...source.map(row => buildCsvRow(headers.map(h => row[h] ?? '')))].join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'alesha_filtered_data_' + new Date().toISOString().split('T')[0] + '.csv'; a.click(); URL.revokeObjectURL(url); showToast('Data filter aktif berhasil diexport ke CSV', 'success');
+  const a = document.createElement('a'); a.href = url; a.download = (exportAll ? 'alesha_all_data_' : 'alesha_filtered_data_') + toLocalISO(new Date()) + '.csv'; a.click(); URL.revokeObjectURL(url); showToast((exportAll ? 'Semua data' : 'Data filter aktif') + ' berhasil diexport ke CSV', 'success');
 }
 function exportCustomerCSV() {
   const source = filteredCustArray.length ? filteredCustArray : currentCustArray;
@@ -1010,7 +1008,7 @@ function exportCustomerCSV() {
   const csv = [buildCsvRow(headers), ...rows.map(buildCsvRow)].join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'alesha_customers_' + new Date().toISOString().split('T')[0] + '.csv'; a.click(); URL.revokeObjectURL(url); showToast('Database pelanggan diexport', 'success');
+  const a = document.createElement('a'); a.href = url; a.download = 'alesha_customers_' + toLocalISO(new Date()) + '.csv'; a.click(); URL.revokeObjectURL(url); showToast('Database pelanggan diexport', 'success');
 }
 dom.customerSearch()?.addEventListener('input', () => { currentPage = 1; applyCustomerTools(); });
 dom.customerSort()?.addEventListener('change', () => { currentPage = 1; applyCustomerTools(); });
