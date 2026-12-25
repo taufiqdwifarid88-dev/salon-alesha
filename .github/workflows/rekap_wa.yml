@@ -1,0 +1,31 @@
+name: Rekap Penjualan Harian WA
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # 21:00 WIB = 14:00 UTC
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+jobs:
+  kirim-rekap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil file repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Kirim rekap ke WhatsApp
+        env:
+          SHEETS_URL: ${{ secrets.SHEETS_URL }}
+          FONNTE_TOKEN: ${{ secrets.FONNTE_TOKEN }}
+          TARGET_WA: ${{ secrets.TARGET_WA }}
+          NAMA_SALON: 'Alesha Salon'
+          KIRIM_JIKA_KOSONG: 'true'
+        run: python3 .github/scripts/rekap_wa.py
