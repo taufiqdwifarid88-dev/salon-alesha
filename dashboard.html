@@ -430,6 +430,7 @@ table tbody tr:hover { background: var(--accent-light); }
               <th class="px-5 py-4">Kontak</th>
               <th class="px-5 py-4">Wilayah</th>
               <th class="px-5 py-4">Treatment Terakhir</th>
+              <th class="px-5 py-4 text-right">Kunjungan</th>
               <th class="px-5 py-4 text-right">Total Spend</th>
               <th class="px-5 py-4 text-center">Status</th>
             </tr>
@@ -607,6 +608,22 @@ function escapeHtml(str) {
 }
 function formatRp(n) { return new Intl.NumberFormat('id-ID').format(Math.round(Number(n) || 0)); }
 function cleanNum(s) { return parseInt(String(s ?? '').replace(/[^0-9]/g, ''), 10) || 0; }
+function normalizeCustomerPhone(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (digits.startsWith('62')) return digits;
+  if (digits.startsWith('0')) return '62' + digits.slice(1);
+  if (digits.startsWith('8')) return '62' + digits;
+  return digits;
+}
+function getCustomerIdentity(record) {
+  const phone = normalizeCustomerPhone(
+    record['No WhatsApp'] || record['No WA'] || record['no WA'] ||
+    record.noWa || record.hp || record.Kontak || record['Nomor WhatsApp'] || ''
+  );
+  if (phone) return 'phone:' + phone;
+  const name = String(record.Pelanggan || record.pelanggan || '-').trim().toLowerCase();
+  return 'name:' + (name || '-');
+}
 function toLocalISO(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -874,8 +891,29 @@ function applyFilter() {
 function summarizeMetrics(data) {
   let revenue = 0;
   const customerSet = new Set();
-  data.forEach(d => { revenue += cleanNum(d['Total Akhir'] || d.totalAkhir); customerSet.add(d.Pelanggan || d.pelanggan || '-'); });
+  data.forEach(d => { revenue += cleanNum(d['Total Akhir'] || d.totalAkhir); customerSet.add(getCustomerIdentity(d)); });
   return { revenue, trx: data.length, customers: customerSet.size, avg: data.length ? revenue / data.length : 0 };
+}
+function aggregateCustomers(data) {
+  const customers = new Map();
+  data.forEach(d => {
+    const nama = d.Pelanggan || d.pelanggan || '-';
+    const tx = d.Treatment || d.layanan || '-';
+    let hpRaw = d['No WhatsApp'] || d['No WA'] || d['no WA'] || d['noWa'] || d.noWa || d.Kontak || d.hp || d['Nomor WhatsApp'];
+    let wilayahRaw = d['Kabupaten'] || d['Kota/Kabupaten'] || d['Kota / Kabupaten'] || d.kabupaten || d.Kota || d.Wilayah;
+    if (!hpRaw || String(hpRaw).trim() === '' || hpRaw === 'undefined' || hpRaw === 'null') hpRaw = '-';
+    if (!wilayahRaw || String(wilayahRaw).trim() === '' || wilayahRaw === 'undefined' || wilayahRaw === 'null') wilayahRaw = '-';
+    const customerKey = getCustomerIdentity(d);
+    const customer = customers.get(customerKey) || { count: 0, hp: '-', wilayah: '-', lastTx: tx, totalSpend: 0 };
+    customer.nama = nama;
+    customer.count += 1;
+    customer.hp = (hpRaw !== '-' ? hpRaw : customer.hp) || '-';
+    customer.wilayah = (wilayahRaw !== '-' ? wilayahRaw : customer.wilayah) || '-';
+    customer.lastTx = tx;
+    customer.totalSpend += cleanNum(d['Total Akhir'] || d.totalAkhir);
+    customers.set(customerKey, customer);
+  });
+  return customers;
 }
 function calcPercentChange(current, previous) { if (previous === 0 && current === 0) return 0; if (previous === 0) return 100; return ((current - previous) / previous) * 100; }
 function updateTrend(idWrap, idValue, pct) {
@@ -904,24 +942,19 @@ function updateActiveFilterSummary(period, selectedService, exportRows) {
   document.getElementById('activeExportRows').textContent = exportRows;
 }
 function renderDashboard(data, period) {
-  let revenue = 0, custMap = {}, treatMap = {}, dailyRev = {}, hourMap = {};
+  let revenue = 0, treatMap = {}, dailyRev = {}, hourMap = {};
   data.forEach(d => {
     const val = cleanNum(d['Total Akhir'] || d.totalAkhir);
     revenue += val;
-    const nama = d.Pelanggan || d.pelanggan || '-';
     const tx = d.Treatment || d.layanan || '-';
-    let hpRaw = d['No WhatsApp'] || d['No WA'] || d['no WA'] || d['noWa'] || d.noWa || d.Kontak || d.hp || d['Nomor WhatsApp'];
-    let wilayahRaw = d['Kabupaten'] || d['Kota/Kabupaten'] || d['Kota / Kabupaten'] || d.kabupaten || d.Kota || d.Wilayah;
-    if (!hpRaw || String(hpRaw).trim() === '' || hpRaw === 'undefined' || hpRaw === 'null') hpRaw = '-';
-    if (!wilayahRaw || String(wilayahRaw).trim() === '' || wilayahRaw === 'undefined' || wilayahRaw === 'null') wilayahRaw = '-';
     const jam = extractHourValue(d);
     hourMap[jam] = (hourMap[jam] || 0) + 1;
-    custMap[nama] = { count: (custMap[nama]?.count || 0) + 1, hp: (hpRaw !== '-' ? hpRaw : custMap[nama]?.hp) || '-', wilayah: (wilayahRaw !== '-' ? wilayahRaw : custMap[nama]?.wilayah) || '-', lastTx: tx, totalSpend: (custMap[nama]?.totalSpend || 0) + val };
     const kategori = kategorikan(tx);
     treatMap[kategori] = (treatMap[kategori] || 0) + 1;
     const stdDate = getStandardDate(d.Tanggal || d.tanggal);
     dailyRev[stdDate] = (dailyRev[stdDate] || 0) + val;
   });
+  const custMap = aggregateCustomers(data);
   const currentSummary = summarizeMetrics(data);
   const compareWindow = getComparisonWindow(period);
   const selectedService = dom.serviceFilter().value;
@@ -941,17 +974,17 @@ function renderDashboard(data, period) {
   updateTrend('avgTrendWrap', 'avgTrend', calcPercentChange(currentSummary.avg, previousSummary.avg));
   const topService = Object.entries(treatMap).sort((a,b)=>b[1]-a[1])[0];
   const topServiceShare = data.length && topService ? Math.round(topService[1]/data.length*100) : 0;
-  const healthScore = computeHealthScore(data.length, Object.keys(custMap).length, data.length ? revenue/data.length : 0, topServiceShare);
+  const healthScore = computeHealthScore(data.length, custMap.size, data.length ? revenue/data.length : 0, topServiceShare);
   document.getElementById('biz-health').textContent = healthScore;
   document.getElementById('healthRing').style.strokeDashoffset = 339.292 - (healthScore/100) * 339.292;
   const statusEl = document.getElementById('biz-status');
   if(healthScore >= 90) { statusEl.textContent = 'Excellent Performance'; statusEl.className = 'text-sm font-bold text-emerald-500 dark:text-emerald-400'; }
   else if(healthScore >= 75) { statusEl.textContent = 'Good Performance'; statusEl.className = 'text-sm font-bold text-blue-500 dark:text-blue-400'; }
   else { statusEl.textContent = 'Needs Attention'; statusEl.className = 'text-sm font-bold text-amber-500 dark:text-amber-400'; }
-  currentCustArray = Object.keys(custMap).map(c => ({nama: c, ...custMap[c]}));
+  currentCustArray = Array.from(aggregateCustomers(globalData).values(), customer => ({...customer}));
   currentPage = 1;
   applyCustomerTools();
-  renderTopCustomers(filteredCustArray.slice(0,5));
+  renderTopCustomers(Array.from(custMap.values()).sort((a,b) => b.totalSpend - a.totalSpend).slice(0,5));
   renderCharts(dailyRev, treatMap, hourMap);
   renderTopServiceTable(treatMap, data.length);
   updateActiveFilterSummary(period, selectedService, data.length);
@@ -986,8 +1019,8 @@ function renderTablePage() {
     const safePhone = escapeHtml(c.hp || '-');
     const safeRegion = escapeHtml(c.wilayah || '-');
     const safeTreatment = escapeHtml(kategorikan(c.lastTx));
-    return `<tr class="transition border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/20"><td class="px-5 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-xs font-bold">${initial}</div><span class="font-bold text-slate-800 dark:text-slate-200">${safeName}</span></div></td><td class="px-5 py-4 font-mono text-xs text-slate-500">${safePhone}</td><td class="px-5 py-4 text-xs">${safeRegion}</td><td class="px-5 py-4"><span class="badge bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">${safeTreatment}</span></td><td class="px-5 py-4 text-right font-black text-slate-800 dark:text-slate-100">Rp ${formatRp(c.totalSpend)}</td><td class="px-5 py-4 text-center"><span class="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span></td></tr>`;
-  }).join('') || '<tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">Tidak ada data pelanggan</td></tr>';
+    return `<tr class="transition border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/20"><td class="px-5 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-xs font-bold">${initial}</div><span class="font-bold text-slate-800 dark:text-slate-200">${safeName}</span></div></td><td class="px-5 py-4 font-mono text-xs text-slate-500">${safePhone}</td><td class="px-5 py-4 text-xs">${safeRegion}</td><td class="px-5 py-4"><span class="badge bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">${safeTreatment}</span></td><td class="px-5 py-4 text-right font-bold">${Number(c.count) || 0}</td><td class="px-5 py-4 text-right font-black text-slate-800 dark:text-slate-100">Rp ${formatRp(c.totalSpend)}</td><td class="px-5 py-4 text-center"><span class="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span></td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="px-5 py-6 text-center text-slate-400">Tidak ada data pelanggan</td></tr>';
   document.getElementById('pageInfo').textContent = `Halaman ${currentPage} dari ${totalPages}`;
   document.getElementById('btnPrev').disabled = currentPage <= 1;
   document.getElementById('btnNext').disabled = currentPage >= totalPages;
@@ -1038,7 +1071,7 @@ function renderCharts(dailyRev, treatMap, hourMap) {
   }
 }
 function generateQuickInsights(data, revenue, custMap, treatMap) {
-  const totalCust = Object.keys(custMap).length;
+  const totalCust = custMap.size;
   const avgSpend = data.length ? revenue/data.length : 0;
   const topService = Object.entries(treatMap).sort((a,b)=>b[1]-a[1])[0];
   const avgVisit = totalCust ? (data.length/totalCust).toFixed(1) : '0.0';
@@ -1163,8 +1196,8 @@ function exportCSV(exportAll = false) {
 function exportCustomerCSV() {
   const source = filteredCustArray.length ? filteredCustArray : currentCustArray;
   if(!source.length) return showToast('Tidak ada data pelanggan', 'error');
-  const headers = ['Nama','No HP','Wilayah','Treatment Terakhir','Total Transaksi','Jumlah Kunjungan'];
-  const rows = [buildCsvRow(headers), ...source.map(c => buildCsvRow([c.nama, c.hp, c.wilayah, kategorikan(c.lastTx), c.totalSpend, c.count]))];
+  const headers = ['Nama','No HP','Wilayah','Treatment Terakhir','Jumlah Kunjungan','Total Spend'];
+  const rows = [buildCsvRow(headers), ...source.map(c => buildCsvRow([c.nama, c.hp, c.wilayah, kategorikan(c.lastTx), c.count, c.totalSpend]))];
   downloadCsv('alesha_customers_' + toLocalISO(new Date()) + '.csv', rows);
   showToast('Database pelanggan diexport', 'success');
 }
