@@ -50,8 +50,14 @@ tailwind.config = {
   --accent-light: rgba(99,102,241,0.15);
 }
 body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); transition: background 0.3s, color 0.3s; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; backdrop-filter: blur(20px); box-shadow: var(--shadow); transition: all 0.3s ease; }
+button, input, select { font: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--accent-light); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; backdrop-filter: blur(20px); box-shadow: var(--shadow); transition: box-shadow 0.3s ease, transform 0.3s ease; }
 .card:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+.loading-state { opacity: 0.65; pointer-events: none; }
+.empty-state { min-height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .tab-content { display: none; animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .tab-content.active { display: block; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -65,6 +71,7 @@ body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); colo
 .stat-card:hover .icon-box { transform: scale(1.1) rotate(-5deg); }
 .btn-primary { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white; border: none; padding: 10px 20px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 14px rgba(79,70,229,0.3); }
 .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(79,70,229,0.4); }
+.btn-primary:disabled { opacity: 0.65; transform: none; box-shadow: none; }
 input, select { background: var(--card-solid); border: 1px solid var(--border); color: var(--text); transition: all 0.2s; }
 input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
 table thead { border-bottom: 2px solid var(--border); }
@@ -82,12 +89,14 @@ table tbody tr:hover { background: var(--accent-light); }
 .toggle-switch.active { background: var(--accent); }
 .toggle-switch.active::after { transform: translateX(20px); }
 .collapsed-sidebar { width: 80px !important; }
-.collapsed-sidebar .menu-text, .collapsed-sidebar .brand-text { display: none; }
+.collapsed-sidebar .menu-text, .collapsed-sidebar .brand-copy { display: none; }
+.collapsed-sidebar .brand-text { display: flex; }
+.collapsed-sidebar .brand-mark { flex-shrink: 0; }
 .collapsed-sidebar .menu-item { justify-content: center; padding: 12px; }
 .collapsed-sidebar .menu-item.active::before { display: none; }
 .progress-ring { transform: rotate(-90deg); }
 .progress-ring-circle { transition: stroke-dashoffset 0.8s cubic-bezier(0.16,1,0.3,1); }
-.preset-chip { padding: 8px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: 11px; font-weight: 700; color: var(--text-secondary); cursor: pointer; transition: all .2s; }
+.preset-chip { padding: 8px 12px; border-radius: 999px; background: var(--card-solid); border: 1px solid var(--border); font-size: 11px; font-weight: 700; color: var(--text-secondary); cursor: pointer; transition: all .2s; }
 .preset-chip:hover, .preset-chip.active { background: var(--accent-light); color: var(--accent); border-color: rgba(99,102,241,.25); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
@@ -96,6 +105,19 @@ table tbody tr:hover { background: var(--accent-light); }
   .sidebar.open { transform: translateX(0); }
   .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; }
   .overlay.open { display: block; }
+}
+@media (max-width: 640px) {
+  .card { padding: 18px; border-radius: 16px; }
+  .topbar { top: 8px; }
+  #dateFilterContainer { align-items: stretch; }
+  #dateFilterContainer input, #dateFilterContainer select { flex: 1 1 130px; width: auto; min-width: 0; }
+  #dateFilterContainer button { flex: 1 1 100%; }
+  .toast-container { left: 16px; right: 16px; bottom: 16px; }
+  .toast { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .card:hover, .btn-primary:hover { transform: none; }
 }
 .dropdown-enter { animation: dropFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 @keyframes dropFadeIn { from { opacity: 0; transform: translateY(-10px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -107,24 +129,24 @@ table tbody tr:hover { background: var(--accent-light); }
 <aside id="sidebar" class="sidebar w-72 fixed lg:static h-screen flex flex-col p-5 z-50 transition-all">
   <div class="flex items-center justify-between mb-8 px-2">
     <div class="flex items-center gap-3 brand-text">
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-500/30">A</div>
-      <div>
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-500/30 brand-mark">A</div>
+      <div class="brand-copy">
         <h1 class="text-xl font-extrabold tracking-tight text-slate-800 dark:text-white">Alesha AI</h1>
         <p class="text-[11px] font-semibold text-slate-400 tracking-wide uppercase">Business Intelligence</p>
       </div>
     </div>
-    <div class="lg:hidden cursor-pointer text-slate-400 hover:text-slate-600" onclick="toggleMobileSidebar()"><i class="fa-solid fa-xmark text-xl"></i></div>
+    <div class="lg:hidden cursor-pointer text-slate-400 hover:text-slate-600" role="button" tabindex="0" aria-label="Tutup navigasi" onclick="toggleMobileSidebar()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMobileSidebar();}"><i class="fa-solid fa-xmark text-xl" aria-hidden="true"></i></div>
     <button onclick="toggleSidebar()" class="hidden lg:block text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-bars-staggered text-lg"></i></button>
   </div>
   <nav class="flex-1 space-y-1">
-    <div onclick="switchTab('dashboard', this)" class="menu-item active"><i class="fa-solid fa-chart-pie w-5 text-center"></i><span class="menu-text">Dashboard</span></div>
-    <div onclick="switchTab('customers', this)" class="menu-item"><i class="fa-solid fa-users w-5 text-center"></i><span class="menu-text">Customers</span></div>
-    <div onclick="switchTab('products', this)" class="menu-item"><i class="fa-solid fa-bag-shopping w-5 text-center"></i><span class="menu-text">Products</span></div>
-    <div onclick="switchTab('settings', this)" class="menu-item"><i class="fa-solid fa-gear w-5 text-center"></i><span class="menu-text">Settings</span></div>
+    <div onclick="switchTab('dashboard', this)" onkeydown="handleMenuKeydown(event, 'dashboard', this)" role="button" tabindex="0" aria-current="page" class="menu-item active"><i class="fa-solid fa-chart-pie w-5 text-center" aria-hidden="true"></i><span class="menu-text">Dashboard</span></div>
+    <div onclick="switchTab('customers', this)" onkeydown="handleMenuKeydown(event, 'customers', this)" role="button" tabindex="0" class="menu-item"><i class="fa-solid fa-users w-5 text-center" aria-hidden="true"></i><span class="menu-text">Customers</span></div>
+    <div onclick="switchTab('products', this)" onkeydown="handleMenuKeydown(event, 'products', this)" role="button" tabindex="0" class="menu-item"><i class="fa-solid fa-bag-shopping w-5 text-center" aria-hidden="true"></i><span class="menu-text">Products</span></div>
+    <div onclick="switchTab('settings', this)" onkeydown="handleMenuKeydown(event, 'settings', this)" role="button" tabindex="0" class="menu-item"><i class="fa-solid fa-gear w-5 text-center" aria-hidden="true"></i><span class="menu-text">Settings</span></div>
   </nav>
   <div class="mt-auto pt-4 border-t border-slate-100 dark:border-slate-700/50">
     <div class="flex items-center gap-3 mt-4 px-2">
-      <img src="https://ui-avatars.com/api/?name=Admin+Alesha&background=4f46e5&color=fff" class="w-9 h-9 rounded-full ring-2 ring-white dark:ring-slate-700 shadow-sm">
+      <img src="https://ui-avatars.com/api/?name=Admin+Alesha&background=4f46e5&color=fff" alt="Avatar Administrator" class="w-9 h-9 rounded-full ring-2 ring-white dark:ring-slate-700 shadow-sm">
       <div class="menu-text">
         <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Administrator</p>
         <p class="text-[11px] text-slate-400 font-medium">alesha@studio.id</p>
@@ -135,20 +157,20 @@ table tbody tr:hover { background: var(--accent-light); }
 <main class="flex-1 p-4 lg:p-8 min-w-0">
   <div class="topbar flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4 px-5 py-3.5 rounded-2xl sticky top-4 z-30">
     <div class="flex items-center gap-3">
-      <button onclick="toggleMobileSidebar()" class="lg:hidden w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300"><i class="fa-solid fa-bars"></i></button>
+      <button onclick="toggleMobileSidebar()" aria-label="Buka navigasi" class="lg:hidden w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
       <div>
         <h2 class="text-lg font-bold text-slate-800 dark:text-white" id="pageTitle">Dashboard Overview</h2>
         <p class="text-xs text-slate-400 font-medium" id="currentDate">Memuat tanggal...</p>
-        <p class="text-[11px] text-emerald-500 font-semibold mt-1" id="lastUpdated">Belum ada sinkronisasi</p>
+        <p class="text-[11px] text-emerald-500 font-semibold mt-1" id="lastUpdated" aria-live="polite">Belum ada sinkronisasi</p>
       </div>
     </div>
     <div class="flex items-center gap-3 w-full lg:w-auto">
       <div id="dateFilterContainer" class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/50 p-1.5 rounded-xl border border-slate-100 dark:border-slate-700/50 flex-1 lg:flex-none transition-all flex-wrap">
         <i class="fa-regular fa-calendar text-slate-400 ml-2 text-xs"></i>
-        <input type="date" id="filterStart" class="bg-transparent px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none font-semibold w-36">
-        <span class="text-slate-300 text-xs">→</span>
-        <input type="date" id="filterEnd" class="bg-transparent px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none font-semibold w-36">
-        <select id="serviceFilter" class="bg-transparent px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none font-semibold w-44">
+        <input type="date" id="filterStart" aria-label="Tanggal mulai" class="bg-transparent px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none font-semibold w-36">
+        <span class="text-slate-300 text-xs" aria-hidden="true">→</span>
+        <input type="date" id="filterEnd" aria-label="Tanggal akhir" class="bg-transparent px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none font-semibold w-36">
+        <select id="serviceFilter" aria-label="Filter layanan" class="bg-transparent px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none font-semibold w-44">
           <option value="">Semua layanan</option>
         </select>
         <button onclick="applyFilter()" class="btn-primary !py-1.5 !px-3 !rounded-lg text-xs">
@@ -158,15 +180,15 @@ table tbody tr:hover { background: var(--accent-light); }
       <button onclick="exportCSV()" class="hidden md:flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-indigo-500 hover:text-indigo-600 transition shadow-sm">
         <i class="fa-solid fa-download"></i> Export
       </button>
-      <button onclick="toggleDarkMode()" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-yellow-400 transition hover:scale-105 shadow-sm">
-        <i class="fa-solid fa-moon dark:hidden"></i>
-        <i class="fa-solid fa-sun hidden dark:block"></i>
+      <button onclick="toggleDarkMode()" aria-label="Ganti mode terang atau gelap" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-yellow-400 transition hover:scale-105 shadow-sm">
+        <i class="fa-solid fa-moon dark:hidden" aria-hidden="true"></i>
+        <i class="fa-solid fa-sun hidden dark:block" aria-hidden="true"></i>
       </button>
       <div class="relative" id="notifContainer">
-        <button onclick="toggleNotif()" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition hover:scale-105 shadow-sm focus:outline-none">
-          <i class="fa-regular fa-bell"></i>
+        <button onclick="toggleNotif()" id="notifButton" aria-label="Buka notifikasi" aria-expanded="false" aria-controls="notifDropdown" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition hover:scale-105 shadow-sm focus:outline-none">
+          <i class="fa-regular fa-bell" aria-hidden="true"></i>
         </button>
-        <span id="notifBadge" class="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white dark:ring-slate-900 transition-opacity duration-300"></span>
+        <span id="notifBadge" aria-hidden="true" class="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white dark:ring-slate-900 transition-opacity duration-300"></span>
         <div id="notifDropdown" class="absolute right-0 mt-3 w-80 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl shadow-2xl z-50 hidden flex-col overflow-hidden origin-top-right dropdown-enter">
           <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
             <h4 class="font-bold text-slate-800 dark:text-white text-sm">Transaksi Terbaru</h4>
@@ -180,7 +202,7 @@ table tbody tr:hover { background: var(--accent-light); }
           </div>
         </div>
       </div>
-      <img src="https://ui-avatars.com/api/?name=Admin+Alesha&background=4f46e5&color=fff" class="w-10 h-10 rounded-xl ring-2 ring-white dark:ring-slate-700 shadow-sm cursor-pointer">
+      <img src="https://ui-avatars.com/api/?name=Admin+Alesha&background=4f46e5&color=fff" alt="Profil Administrator" class="w-10 h-10 rounded-xl ring-2 ring-white dark:ring-slate-700 shadow-sm cursor-pointer">
     </div>
   </div>
 
@@ -203,7 +225,7 @@ table tbody tr:hover { background: var(--accent-light); }
           <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Revenue</p>
           <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white mt-0.5" id="revenue">Rp 0</h2>
           <p class="text-[11px] font-semibold mt-1 flex items-center gap-1" id="revTrendWrap">
-            <i class="fa-solid fa-minus"></i> <span id="revTrend">0%</span> vs bulan lalu
+            <i class="fa-solid fa-minus"></i> <span id="revTrend">0%</span> vs periode pembanding
           </p>
         </div>
       </div>
@@ -215,7 +237,7 @@ table tbody tr:hover { background: var(--accent-light); }
           <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Transactions</p>
           <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white mt-0.5" id="trx">0</h2>
           <p class="text-[11px] font-semibold mt-1 flex items-center gap-1" id="trxTrendWrap">
-            <i class="fa-solid fa-minus"></i> <span id="trxTrend">0%</span> vs bulan lalu
+            <i class="fa-solid fa-minus"></i> <span id="trxTrend">0%</span> vs periode pembanding
           </p>
         </div>
       </div>
@@ -227,7 +249,7 @@ table tbody tr:hover { background: var(--accent-light); }
           <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Customers</p>
           <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white mt-0.5" id="cust">0</h2>
           <p class="text-[11px] font-semibold mt-1 flex items-center gap-1" id="custTrendWrap">
-            <i class="fa-solid fa-minus"></i> <span id="custTrend">0%</span> vs bulan lalu
+            <i class="fa-solid fa-minus"></i> <span id="custTrend">0%</span> vs periode pembanding
           </p>
         </div>
       </div>
@@ -239,7 +261,7 @@ table tbody tr:hover { background: var(--accent-light); }
           <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg Transaction</p>
           <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white mt-0.5" id="growth">Rp 0</h2>
           <p class="text-[11px] font-semibold mt-1 flex items-center gap-1" id="avgTrendWrap">
-            <i class="fa-solid fa-minus"></i> <span id="avgTrend">0%</span> vs bulan lalu
+            <i class="fa-solid fa-minus"></i> <span id="avgTrend">0%</span> vs periode pembanding
           </p>
         </div>
       </div>
@@ -387,8 +409,8 @@ table tbody tr:hover { background: var(--accent-light); }
           <p class="text-xs text-slate-400 font-medium mt-1">Kelola dan monitor data pelanggan aktif</p>
         </div>
         <div class="flex items-center gap-3 flex-wrap">
-          <input type="text" id="customerSearch" placeholder="Cari nama / kontak / wilayah..." class="px-4 py-2.5 rounded-xl text-sm w-72 max-w-full border border-slate-200 dark:border-slate-700">
-          <select id="customerSort" class="px-3 py-2.5 rounded-xl text-sm border border-slate-200 dark:border-slate-700">
+          <input type="text" id="customerSearch" aria-label="Cari pelanggan" placeholder="Cari nama / kontak / wilayah..." class="px-4 py-2.5 rounded-xl text-sm w-72 max-w-full border border-slate-200 dark:border-slate-700">
+          <select id="customerSort" aria-label="Urutkan pelanggan" class="px-3 py-2.5 rounded-xl text-sm border border-slate-200 dark:border-slate-700">
             <option value="spend_desc">Spend tertinggi</option>
             <option value="spend_asc">Spend terendah</option>
             <option value="visit_desc">Kunjungan terbanyak</option>
@@ -442,7 +464,7 @@ table tbody tr:hover { background: var(--accent-light); }
       </div>
       <div class="card">
         <div class="flex gap-3 mb-6">
-          <input type="text" id="newTreatment" class="flex-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="Nama treatment baru...">
+          <input type="text" id="newTreatment" aria-label="Nama treatment baru" class="flex-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="Nama treatment baru...">
           <button onclick="addTreatment()" id="btnAddTreat" class="btn-primary !py-3 !px-5">
             <i class="fa-solid fa-plus mr-1.5"></i>Tambah Menu
           </button>
@@ -507,7 +529,7 @@ table tbody tr:hover { background: var(--accent-light); }
   </div>
 </main>
 </div>
-<div class="toast-container" id="toastContainer"></div>
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 <script>
 let globalData = [];
 let filteredDashboardData = [];
@@ -521,6 +543,9 @@ let isSidebarCollapsed = false;
 let lastDataCount = 0;
 let isFirstLoad = true;
 let autoRefreshInterval = null;
+let dashboardRequestController = null;
+let treatmentRequestController = null;
+let treatmentMutationInFlight = false;
 let activePeriod = null;
 const dom = {
   darkToggle: () => document.getElementById('darkToggle'),
@@ -547,11 +572,25 @@ function toggleSidebar() { const sb = document.getElementById('sidebar'); isSide
 function toggleMobileSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('mobileOverlay').classList.toggle('open'); }
 const now = new Date();
 document.getElementById('currentDate').textContent = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+function handleMenuKeydown(event, tabId, element) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    switchTab(tabId, element);
+  }
+}
 function switchTab(tabId, element) {
+  const tab = document.getElementById('tab-' + tabId);
+  if (!tab || !element) return;
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-  document.getElementById('tab-' + tabId).classList.add('active');
-  document.querySelectorAll('.menu-item').forEach(el => { el.classList.remove('active'); el.classList.add('text-slate-600'); });
-  element.classList.add('active'); element.classList.remove('text-slate-600');
+  tab.classList.add('active');
+  document.querySelectorAll('.menu-item').forEach(el => {
+    el.classList.remove('active');
+    el.classList.add('text-slate-600');
+    el.removeAttribute('aria-current');
+  });
+  element.classList.add('active');
+  element.classList.remove('text-slate-600');
+  element.setAttribute('aria-current', 'page');
   const titles = { dashboard: 'Dashboard Overview', customers: 'Customer Database', products: 'Product Management', settings: 'System Settings' };
   document.getElementById('pageTitle').textContent = titles[tabId] || 'Dashboard';
   document.getElementById('dateFilterContainer').style.display = (tabId === 'products' || tabId === 'settings') ? 'none' : 'flex';
@@ -566,22 +605,32 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-function formatRp(n) { return new Intl.NumberFormat('id-ID').format(Math.round(n || 0)); }
-function cleanNum(s) { return parseInt(String(s ?? '').replace(/[^0-9]/g, '')) || 0; }
+function formatRp(n) { return new Intl.NumberFormat('id-ID').format(Math.round(Number(n) || 0)); }
+function cleanNum(s) { return parseInt(String(s ?? '').replace(/[^0-9]/g, ''), 10) || 0; }
 function toLocalISO(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
+function isValidCalendarDate(year, month, day) {
+  const candidate = new Date(year, month - 1, day);
+  return candidate.getFullYear() === year && candidate.getMonth() === month - 1 && candidate.getDate() === day;
+}
 function parseDateSafe(dateStr) {
   if (!dateStr) return null;
   if (dateStr instanceof Date) return isNaN(dateStr.getTime()) ? null : dateStr;
   const s = String(dateStr).trim();
   const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
-  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  if (ymd) {
+    const year = Number(ymd[1]), month = Number(ymd[2]), day = Number(ymd[3]);
+    return isValidCalendarDate(year, month, day) ? new Date(year, month - 1, day) : null;
+  }
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/);
+  if (dmy) {
+    const day = Number(dmy[1]), month = Number(dmy[2]), year = Number(dmy[3]);
+    return isValidCalendarDate(year, month, day) ? new Date(year, month - 1, day) : null;
+  }
   const d = new Date(s);
   return isNaN(d.getTime()) ? null : d;
 }
@@ -620,7 +669,6 @@ function parseJamFromRecord(d) {
   return null;
 }
 
-// notifikasi pojok kanan
 function formatTimeActual(d) {
   const jm = parseJamFromRecord(d);
   if (jm) {
@@ -635,25 +683,20 @@ function formatTimeActual(d) {
   const fallbackHour = extractHourValue(d);
   return `${String(fallbackHour).padStart(2,'0')}:00`;
 }
-
-// peak hour chart
 function extractHourValue(d) {
   const jm = parseJamFromRecord(d);
   if (jm) return jm.hour;
-
   const raw = d.Timestamp || d.timestamp || d.Waktu || d.waktu || '';
   const dateObj = parseDateSafe(raw) || parseDateSafe(d.Tanggal || d.tanggal);
   if (dateObj) {
     const h = dateObj.getHours();
     if (!isNaN(h) && h >= 0 && h <= 23) return h;
   }
-
   const note = String(d['ID Nota'] || d.idNota || d.Pelanggan || d.pelanggan || 'guest');
   let hash = 0;
   for (let i = 0; i < note.length; i++) hash = (hash + note.charCodeAt(i) * (i + 1)) % 997;
   return 9 + (hash % 12);
 }
-
 function kategorikan(teks) {
   const t = (teks || '').toLowerCase().trim();
   if (t.match(/(potong|ptg|gunting|pangkas|trim|haircut|hc)/)) return 'Potong Rambut';
@@ -665,38 +708,67 @@ function kategorikan(teks) {
   if (t.match(/(eye|lash|nail|kuku|ext|bulu mata|meni|pedi)/)) return 'Eyelash / Nail Art';
   return 'Lainnya';
 }
+function getRecordSortTime(d) {
+  const timestamp = d.Timestamp || d.timestamp || d.Waktu || d.waktu || '';
+  const timestampDate = parseDateSafe(timestamp);
+  if (timestampDate && timestampDate.getFullYear() > 1900) return timestampDate.getTime();
+  const transactionDate = parseDateSafe(d.Tanggal || d.tanggal);
+  if (transactionDate) {
+    const time = parseJamFromRecord(d);
+    if (time) transactionDate.setHours(time.hour, time.minute, 0, 0);
+    return transactionDate.getTime();
+  }
+  return timestampDate ? timestampDate.getTime() : 0;
+}
+function renderNotifList() {
+  const list = document.getElementById('notifList');
+  if (!globalData.length) { list.innerHTML = '<div class="empty-state">Belum ada transaksi pada periode data.</div>'; return; }
+  const recentTx = globalData.map((tx, index) => ({ tx, index }))
+    .sort((a, b) => getRecordSortTime(b.tx) - getRecordSortTime(a.tx) || b.index - a.index)
+    .slice(0, 10)
+    .map(item => item.tx);
+  list.innerHTML = recentTx.map(tx => {
+    const nama = escapeHtml(tx.Pelanggan || tx.pelanggan || 'Guest');
+    const layanan = escapeHtml(tx.Treatment || tx.layanan || '-');
+    const nilai = cleanNum(tx['Total Akhir'] || tx.totalAkhir);
+    const jam = escapeHtml(formatTimeActual(tx) + ' WIB');
+    return `<div class="flex items-center gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition cursor-pointer"><div class="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-receipt" aria-hidden="true"></i></div><div class="flex-1 min-w-0"><div class="flex items-center justify-between gap-2"><p class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">${nama}</p><span class="text-[10px] text-slate-400 font-semibold shrink-0">${jam}</span></div><p class="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">${layanan}</p></div><div class="text-right shrink-0"><p class="text-xs font-black text-indigo-600 dark:text-indigo-400">Rp ${formatRp(nilai)}</p></div></div>`;
+  }).join('');
+}
 function showToast(message, type='info') {
   const container = document.getElementById('toastContainer');
   const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
+  const safeType = ['success', 'error', 'info'].includes(type) ? type : 'info';
+  toast.className = `toast ${safeType}`;
   const icons = { success: 'fa-circle-check', error: 'fa-circle-xmark', info: 'fa-circle-info' };
-  toast.innerHTML = `<i class="fa-solid ${icons[type]} text-lg"></i><span>${message}</span>`;
+  const icon = document.createElement('i');
+  icon.className = `fa-solid ${icons[safeType]} text-lg`;
+  icon.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.textContent = String(message ?? '');
+  toast.append(icon, text);
   container.appendChild(toast);
   setTimeout(() => { toast.style.opacity='0'; toast.style.transform='translateX(100%)'; setTimeout(()=>toast.remove(), 300); }, 4000);
 }
 function toggleNotif() {
   const dropdown = document.getElementById('notifDropdown');
   const badge = document.getElementById('notifBadge');
-  if (dropdown.classList.contains('hidden')) { dropdown.classList.remove('hidden'); dropdown.classList.add('flex'); badge.style.opacity = '0'; renderNotifList(); }
-  else { dropdown.classList.add('hidden'); dropdown.classList.remove('flex'); }
+  const button = document.getElementById('notifButton');
+  const willOpen = dropdown.classList.contains('hidden');
+  dropdown.classList.toggle('hidden', !willOpen);
+  dropdown.classList.toggle('flex', willOpen);
+  button?.setAttribute('aria-expanded', String(willOpen));
+  if (willOpen) { badge.style.opacity = '0'; renderNotifList(); }
 }
 document.addEventListener('click', function(e) {
   const container = document.getElementById('notifContainer');
   const dropdown = document.getElementById('notifDropdown');
-  if (dropdown && !dropdown.classList.contains('hidden') && !container.contains(e.target)) { dropdown.classList.add('hidden'); dropdown.classList.remove('flex'); }
+  if (dropdown && !dropdown.classList.contains('hidden') && !container.contains(e.target)) {
+    dropdown.classList.add('hidden');
+    dropdown.classList.remove('flex');
+    document.getElementById('notifButton')?.setAttribute('aria-expanded', 'false');
+  }
 });
-function renderNotifList() {
-  const list = document.getElementById('notifList');
-  if (!globalData.length) { list.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">Belum ada transaksi bulan ini</div>'; return; }
-  const recentTx = [...globalData].reverse().slice(0, 10);
-  list.innerHTML = recentTx.map(tx => {
-    const nama = tx.Pelanggan || tx.pelanggan || 'Guest';
-    const layanan = tx.Treatment || tx.layanan || '-';
-    const nilai = cleanNum(tx['Total Akhir'] || tx.totalAkhir);
-    const jam = formatTimeActual(tx) + ' WIB';
-    return `<div class="flex items-center gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition cursor-pointer"><div class="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-receipt"></i></div><div class="flex-1 min-w-0"><div class="flex items-center justify-between gap-2"><p class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">${nama}</p><span class="text-[10px] text-slate-400 font-semibold shrink-0">${jam}</span></div><p class="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">${layanan}</p></div><div class="text-right shrink-0"><p class="text-xs font-black text-indigo-600 dark:text-indigo-400">Rp ${formatRp(nilai)}</p></div></div>`;
-  }).join('');
-}
 function updateLastSyncLabel() { dom.lastUpdated().textContent = 'Sinkron terakhir: ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
 function populateServiceFilter(data) {
   const select = dom.serviceFilter();
@@ -706,16 +778,22 @@ function populateServiceFilter(data) {
   if ([...select.options].some(opt => opt.value === current)) select.value = current;
 }
 async function initDashboard(isSilent = false) {
+  if (dashboardRequestController) dashboardRequestController.abort();
+  const controller = new AbortController();
+  dashboardRequestController = controller;
   if(!isSilent) showToast('Memuat data dari server...', 'info');
   try {
-    const res = await fetch(SHEETS_URL + '?cacheBust=' + Date.now());
-    const newData = await res.json();
+    const res = await fetch(SHEETS_URL + '?cacheBust=' + Date.now(), { signal: controller.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const payload = await res.json();
+    if (!Array.isArray(payload)) throw new Error('Format data server tidak valid');
+    const newData = payload.filter(row => row && typeof row === 'object' && !Array.isArray(row));
     if (!isFirstLoad && newData.length > lastDataCount) {
       const diff = newData.length - lastDataCount;
       showToast(`🛎️ ${diff} Transaksi Baru Masuk!`, 'success');
       document.getElementById('notifBadge').style.opacity = '1';
     }
-    globalData = Array.isArray(newData) ? newData : [];
+    globalData = newData;
     lastDataCount = globalData.length;
     isFirstLoad = false;
     populateServiceFilter(globalData);
@@ -727,7 +805,9 @@ async function initDashboard(isSilent = false) {
     }
     if(!isSilent) { loadTreatments(); showToast('Data berhasil dimuat', 'success'); }
   } catch(e) {
-    if(!isSilent) showToast('Gagal memuat data: ' + e.message, 'error');
+    if (e.name !== 'AbortError' && !isSilent) showToast('Gagal memuat data: ' + e.message, 'error');
+  } finally {
+    if (dashboardRequestController === controller) dashboardRequestController = null;
   }
 }
 function toggleAutoRefresh(element) {
@@ -803,13 +883,14 @@ function updateTrend(idWrap, idValue, pct) {
   const icon = pct > 0 ? 'fa-arrow-trend-up' : pct < 0 ? 'fa-arrow-trend-down' : 'fa-minus';
   const color = pct > 0 ? 'text-emerald-500' : pct < 0 ? 'text-rose-500' : 'text-slate-400';
   wrap.className = `text-[11px] font-semibold mt-1 flex items-center gap-1 ${color}`;
-  wrap.innerHTML = `<i class="fa-solid ${icon}"></i> <span id="${idValue}">${pct.toFixed(1)}%</span> vs bulan lalu`;
+  wrap.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i> <span id="${idValue}">${pct.toFixed(1)}%</span> vs periode pembanding`;
 }
 function computeHealthScore(totalTx, totalCustomers, avgSpend, topServiceShare) {
-  const txScore = Math.min(30, totalTx * 1.2);
-  const custScore = Math.min(25, totalCustomers * 1.5);
-  const spendScore = Math.min(25, avgSpend / 20000);
-  return Math.max(0, Math.min(100, Math.round(txScore + custScore + spendScore)));
+  const txScore = Math.min(30, Math.max(0, totalTx) * 1.2);
+  const custScore = Math.min(25, Math.max(0, totalCustomers) * 1.5);
+  const spendScore = Math.min(25, Math.max(0, avgSpend) / 20000);
+  const serviceScore = Math.min(20, Math.max(0, topServiceShare) * 0.2);
+  return Math.max(0, Math.min(100, Math.round(txScore + custScore + spendScore + serviceScore)));
 }
 function renderTopServiceTable(treatMap, totalTx) {
   const body = document.getElementById('topServiceBody');
@@ -878,8 +959,13 @@ function renderDashboard(data, period) {
 }
 function renderTopCustomers(list) {
   const container = document.getElementById('top-customers');
-  if(!list.length) { container.innerHTML = '<li class="text-slate-400 italic text-sm">Tidak ada data</li>'; return; }
-  container.innerHTML = list.map(c => `<li class="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/30 transition cursor-pointer group"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-xs font-bold shadow-md">${c.nama.charAt(0)}</div><div><p class="text-sm font-bold text-slate-700 dark:text-slate-200 group-hover:text-indigo-600 transition">${c.nama}</p><p class="text-[10px] text-slate-400 font-medium">${c.count} transaksi</p></div></div><span class="text-sm font-black text-slate-800 dark:text-slate-100">Rp ${formatRp(c.totalSpend)}</span></li>`).join('');
+  if(!list.length) { container.innerHTML = '<li class="empty-state">Tidak ada data pelanggan pada filter ini.</li>'; return; }
+  container.innerHTML = list.map(c => {
+    const name = String(c.nama || 'Guest');
+    const safeName = escapeHtml(name);
+    const initial = escapeHtml(name.charAt(0).toUpperCase() || '?');
+    return `<li class="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/30 transition cursor-pointer group"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-xs font-bold shadow-md">${initial}</div><div><p class="text-sm font-bold text-slate-700 dark:text-slate-200 group-hover:text-indigo-600 transition">${safeName}</p><p class="text-[10px] text-slate-400 font-medium">${Number(c.count) || 0} transaksi</p></div></div><span class="text-sm font-black text-slate-800 dark:text-slate-100">Rp ${formatRp(c.totalSpend)}</span></li>`;
+  }).join('');
 }
 function applyCustomerTools() {
   const q = (dom.customerSearch()?.value || '').toLowerCase().trim();
@@ -893,30 +979,63 @@ function renderTablePage() {
   const activeArray = filteredCustArray;
   const paginatedData = activeArray.slice((currentPage-1)*rowsPerPage, currentPage*rowsPerPage);
   const totalPages = Math.ceil(activeArray.length/rowsPerPage) || 1;
-  document.getElementById('dbBody').innerHTML = paginatedData.map(c => `<tr class="transition border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/20"><td class="px-5 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-xs font-bold">${c.nama.charAt(0)}</div><span class="font-bold text-slate-800 dark:text-slate-200">${c.nama}</span></div></td><td class="px-5 py-4 font-mono text-xs text-slate-500">${c.hp || '-'}</td><td class="px-5 py-4 text-xs">${c.wilayah || '-'}</td><td class="px-5 py-4"><span class="badge bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">${kategorikan(c.lastTx)}</span></td><td class="px-5 py-4 text-right font-black text-slate-800 dark:text-slate-100">Rp ${formatRp(c.totalSpend)}</td><td class="px-5 py-4 text-center"><span class="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span></td></tr>`).join('') || '<tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">Tidak ada data pelanggan</td></tr>';
+  document.getElementById('dbBody').innerHTML = paginatedData.map(c => {
+    const name = String(c.nama || 'Guest');
+    const safeName = escapeHtml(name);
+    const initial = escapeHtml(name.charAt(0).toUpperCase() || '?');
+    const safePhone = escapeHtml(c.hp || '-');
+    const safeRegion = escapeHtml(c.wilayah || '-');
+    const safeTreatment = escapeHtml(kategorikan(c.lastTx));
+    return `<tr class="transition border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/20"><td class="px-5 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-xs font-bold">${initial}</div><span class="font-bold text-slate-800 dark:text-slate-200">${safeName}</span></div></td><td class="px-5 py-4 font-mono text-xs text-slate-500">${safePhone}</td><td class="px-5 py-4 text-xs">${safeRegion}</td><td class="px-5 py-4"><span class="badge bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">${safeTreatment}</span></td><td class="px-5 py-4 text-right font-black text-slate-800 dark:text-slate-100">Rp ${formatRp(c.totalSpend)}</td><td class="px-5 py-4 text-center"><span class="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Active</span></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">Tidak ada data pelanggan</td></tr>';
   document.getElementById('pageInfo').textContent = `Halaman ${currentPage} dari ${totalPages}`;
   document.getElementById('btnPrev').disabled = currentPage <= 1;
   document.getElementById('btnNext').disabled = currentPage >= totalPages;
   document.getElementById('cust-count-badge').textContent = `${activeArray.length} Terdaftar`;
 }
 function changePage(dir) { const totalPages = Math.ceil(filteredCustArray.length/rowsPerPage) || 1; currentPage = Math.max(1, Math.min(totalPages, currentPage + dir)); renderTablePage(); }
+function renderChartEmpty(selector, message) {
+  const element = document.querySelector(selector);
+  if (element) element.innerHTML = `<div class="empty-state">${escapeHtml(message)}</div>`;
+}
 function renderCharts(dailyRev, treatMap, hourMap) {
   const isDark = document.documentElement.classList.contains('dark');
   const themeMode = isDark ? 'dark' : 'light';
   const foreColor = isDark ? '#cbd5e1' : '#475569';
   const gridColor = isDark ? '#334155' : '#e2e8f0';
-  if(chartArea) chartArea.destroy();
-  if(chartDonut) chartDonut.destroy();
-  if(chartHour) chartHour.destroy();
+  if(chartArea) { chartArea.destroy(); chartArea = null; }
+  if(chartDonut) { chartDonut.destroy(); chartDonut = null; }
+  if(chartHour) { chartHour.destroy(); chartHour = null; }
+  ['#revenueChart', '#donutChart', '#hourChart'].forEach(selector => {
+    const element = document.querySelector(selector);
+    if (element) element.innerHTML = '';
+  });
   const dates = Object.keys(dailyRev).sort();
-  const revs = dates.map(d => dailyRev[d]);
-  chartArea = new ApexCharts(document.querySelector('#revenueChart'), { chart: { type: 'area', height: 320, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' }, theme: { mode: themeMode }, series: [{ name: 'Omset', data: revs }], xaxis: { categories: dates, labels: { style: { colors: foreColor, fontSize: '11px', fontWeight: 600 } }, axisBorder: { show: false }, axisTicks: { show: false } }, yaxis: { labels: { style: { colors: foreColor, fontSize: '11px', fontWeight: 600 }, formatter: (v) => 'Rp ' + (v/1000).toFixed(0) + 'k' } }, grid: { borderColor: gridColor, strokeDashArray: 4 }, dataLabels: { enabled: false }, stroke: { curve: 'smooth', width: 3 }, fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05, stops: [0, 100] } }, colors: ['#6366f1'], tooltip: { theme: themeMode, y: { formatter: (v) => 'Rp ' + formatRp(v) } } });
-  chartArea.render();
-  chartDonut = new ApexCharts(document.querySelector('#donutChart'), { chart: { type: 'donut', height: 300, fontFamily: 'Plus Jakarta Sans, sans-serif' }, theme: { mode: themeMode }, series: Object.values(treatMap), labels: Object.keys(treatMap), colors: ['#6366f1', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#ef4444'], plotOptions: { pie: { donut: { size: '70%', labels: { show: true, total: { show: true, label: 'Total', fontSize: '12px', fontWeight: 700, color: foreColor } } } } }, legend: { position: 'bottom', fontSize: '11px', fontWeight: 600, labels: { colors: foreColor } }, dataLabels: { enabled: false }, tooltip: { theme: themeMode } });
-  chartDonut.render();
-  const hourData = Array(24).fill(0); Object.keys(hourMap).forEach(h => hourData[parseInt(h, 10)] = hourMap[h]);
-  chartHour = new ApexCharts(document.querySelector('#hourChart'), { chart: { type: 'bar', height: 260, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' }, theme: { mode: themeMode }, series: [{ name: 'Transaksi', data: hourData }], xaxis: { categories: Array.from({length: 24}, (_, i) => String(i).padStart(2,'0') + ':00'), labels: { style: { colors: foreColor, fontSize: '10px', fontWeight: 600 } } }, yaxis: { labels: { style: { colors: foreColor, fontSize: '11px', fontWeight: 600 } } }, grid: { borderColor: gridColor, strokeDashArray: 4 }, colors: ['#6366f1'], plotOptions: { bar: { borderRadius: 6, columnWidth: '60%' } }, dataLabels: { enabled: false }, tooltip: { theme: themeMode } });
-  chartHour.render();
+  if (typeof ApexCharts === 'undefined') {
+    renderChartEmpty('#revenueChart', 'Library chart tidak tersedia. Muat ulang halaman.');
+    renderChartEmpty('#donutChart', 'Library chart tidak tersedia. Muat ulang halaman.');
+    renderChartEmpty('#hourChart', 'Library chart tidak tersedia. Muat ulang halaman.');
+    return;
+  }
+  if (!dates.length) renderChartEmpty('#revenueChart', 'Belum ada data revenue pada filter ini.');
+  else {
+    const revs = dates.map(d => dailyRev[d]);
+    chartArea = new ApexCharts(document.querySelector('#revenueChart'), { chart: { type: 'area', height: 320, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' }, theme: { mode: themeMode }, series: [{ name: 'Omset', data: revs }], xaxis: { categories: dates, labels: { style: { colors: foreColor, fontSize: '11px', fontWeight: 600 }, formatter: (value) => value.slice(5) }, axisBorder: { show: false }, axisTicks: { show: false } }, yaxis: { labels: { style: { colors: foreColor, fontSize: '11px', fontWeight: 600 }, formatter: (v) => 'Rp ' + (v/1000).toFixed(0) + 'k' } }, grid: { borderColor: gridColor, strokeDashArray: 4 }, dataLabels: { enabled: false }, stroke: { curve: 'smooth', width: 3 }, fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05, stops: [0, 100] } }, colors: ['#6366f1'], tooltip: { theme: themeMode, y: { formatter: (v) => 'Rp ' + formatRp(v) } } });
+    chartArea.render();
+  }
+  const serviceLabels = Object.keys(treatMap);
+  if (!serviceLabels.length) renderChartEmpty('#donutChart', 'Belum ada kategori layanan pada filter ini.');
+  else {
+    chartDonut = new ApexCharts(document.querySelector('#donutChart'), { chart: { type: 'donut', height: 300, fontFamily: 'Plus Jakarta Sans, sans-serif' }, theme: { mode: themeMode }, series: Object.values(treatMap), labels: serviceLabels, colors: ['#6366f1', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#ef4444'], plotOptions: { pie: { donut: { size: '70%', labels: { show: true, total: { show: true, label: 'Total', fontSize: '12px', fontWeight: 700, color: foreColor } } } } }, legend: { position: 'bottom', fontSize: '11px', fontWeight: 600, labels: { colors: foreColor } }, dataLabels: { enabled: false }, tooltip: { theme: themeMode } });
+    chartDonut.render();
+  }
+  const hourData = Array(24).fill(0);
+  Object.keys(hourMap).forEach(h => { const hour = parseInt(h, 10); if (hour >= 0 && hour <= 23) hourData[hour] = hourMap[h]; });
+  if (!hourData.some(value => value > 0)) renderChartEmpty('#hourChart', 'Belum ada data jam transaksi pada filter ini.');
+  else {
+    chartHour = new ApexCharts(document.querySelector('#hourChart'), { chart: { type: 'bar', height: 260, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' }, theme: { mode: themeMode }, series: [{ name: 'Transaksi', data: hourData }], xaxis: { categories: Array.from({length: 24}, (_, i) => String(i).padStart(2,'0') + ':00'), labels: { style: { colors: foreColor, fontSize: '10px', fontWeight: 600 } } }, yaxis: { labels: { style: { colors: foreColor, fontSize: '11px', fontWeight: 600 } } }, grid: { borderColor: gridColor, strokeDashArray: 4 }, colors: ['#6366f1'], plotOptions: { bar: { borderRadius: 6, columnWidth: '60%' } }, dataLabels: { enabled: false }, tooltip: { theme: themeMode } });
+    chartHour.render();
+  }
 }
 function generateQuickInsights(data, revenue, custMap, treatMap) {
   const totalCust = Object.keys(custMap).length;
@@ -929,30 +1048,46 @@ function generateQuickInsights(data, revenue, custMap, treatMap) {
 }
 async function loadTreatments() {
   const tbody = document.getElementById('treatmentList');
+  if (treatmentRequestController) treatmentRequestController.abort();
+  const controller = new AbortController();
+  treatmentRequestController = controller;
+  tbody.setAttribute('aria-busy', 'true');
   try {
-    const res = await fetch(SHEETS_URL + '?action=get_layanan&cacheBust=' + Date.now());
-    const data = await res.json();
-    const list = Array.isArray(data) ? data : [];
+    const res = await fetch(SHEETS_URL + '?action=get_layanan&cacheBust=' + Date.now(), { signal: controller.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const payload = await res.json();
+    if (!Array.isArray(payload)) throw new Error('Format daftar treatment tidak valid');
+    const list = payload.map(item => String(item ?? '').trim()).filter(Boolean);
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-slate-400">Belum ada data treatment</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="2" class="empty-state">Belum ada data treatment</td></tr>';
       return;
     }
     tbody.innerHTML = list.map(item => {
       const safe = escapeHtml(item);
-      return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/20 transition"><td class="px-5 py-4 font-bold text-slate-700 dark:text-slate-200">${safe}</td><td class="px-5 py-4 text-right"><button data-name="${safe}" onclick="deleteTreatment(this.dataset.name)" class="px-3 py-1.5 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-lg text-[11px] font-bold hover:bg-rose-100 transition"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button></td></tr>`;
+      return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/20 transition"><td class="px-5 py-4 font-bold text-slate-700 dark:text-slate-200">${safe}</td><td class="px-5 py-4 text-right"><button type="button" data-name="${safe}" onclick="deleteTreatment(this.dataset.name)" aria-label="Hapus treatment ${safe}" class="px-3 py-1.5 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-lg text-[11px] font-bold hover:bg-rose-100 transition"><i class="fa-solid fa-trash-can mr-1" aria-hidden="true"></i>Hapus</button></td></tr>`;
     }).join('');
   } catch(e) {
-    console.error(e);
-    tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-rose-500">Gagal memuat database layanan</td></tr>';
+    if (e.name !== 'AbortError') {
+      console.error(e);
+      tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-rose-500">Gagal memuat database layanan. Coba muat ulang.</td></tr>';
+    }
+  } finally {
+    tbody.setAttribute('aria-busy', 'false');
+    if (treatmentRequestController === controller) treatmentRequestController = null;
   }
 }
 async function addTreatment() {
   const inp = document.getElementById('newTreatment');
   const val = inp.value.trim();
   if (!val) return showToast('Nama treatment tidak boleh kosong', 'error');
+  if (val.length > 80) return showToast('Nama treatment maksimal 80 karakter', 'error');
+  const existingNames = [...document.querySelectorAll('#treatmentList button[data-name]')].map(button => button.dataset.name.toLowerCase());
+  if (existingNames.includes(val.toLowerCase())) return showToast('Treatment tersebut sudah tersedia', 'error');
+  if (treatmentMutationInFlight) return;
   const btn = document.getElementById('btnAddTreat');
   const oldHtml = btn.innerHTML;
-  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyimpan...';
+  treatmentMutationInFlight = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>Menyimpan...';
   btn.disabled = true;
   try {
     const res = await fetch(SHEETS_URL, {
@@ -960,6 +1095,8 @@ async function addTreatment() {
       body: JSON.stringify({ action: 'add_layanan', nama: val })
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
+    const responseText = await res.text();
+    if (responseText && /"(error|success)"\s*:\s*false/i.test(responseText)) throw new Error('Server menolak perubahan');
     inp.value = '';
     await loadTreatments();
     showToast('Treatment "' + val + '" berhasil disimpan ke cloud', 'success');
@@ -967,48 +1104,69 @@ async function addTreatment() {
     console.error(e);
     showToast('Gagal menyimpan treatment ke server', 'error');
   } finally {
+    treatmentMutationInFlight = false;
     btn.innerHTML = oldHtml;
     btn.disabled = false;
   }
 }
 async function deleteTreatment(name) {
-  if (!confirm('Hapus treatment "' + name + '" dari menu kasir?')) return;
+  const safeName = String(name ?? '').trim();
+  if (!safeName || treatmentMutationInFlight) return;
+  if (!confirm('Hapus treatment "' + safeName + '" dari menu kasir?')) return;
   const tbody = document.getElementById('treatmentList');
+  treatmentMutationInFlight = true;
   tbody.innerHTML = '<tr><td colspan="2" class="px-5 py-6 text-center text-slate-400 italic">Menghapus layanan...</td></tr>';
   try {
     const res = await fetch(SHEETS_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'delete_layanan', nama: name })
+      body: JSON.stringify({ action: 'delete_layanan', nama: safeName })
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
+    const responseText = await res.text();
+    if (responseText && /"(error|success)"\s*:\s*false/i.test(responseText)) throw new Error('Server menolak perubahan');
     await loadTreatments();
-    showToast('Treatment "' + name + '" dihapus dari cloud', 'success');
+    showToast('Treatment "' + safeName + '" dihapus dari cloud', 'success');
   } catch(e) {
     console.error(e);
     showToast('Gagal menghapus treatment dari server', 'error');
     await loadTreatments();
+  } finally {
+    treatmentMutationInFlight = false;
   }
 }
-function buildCsvRow(arr) { return arr.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','); }
+function csvSafeValue(value) {
+  const text = String(value ?? '');
+  return /^[=+\-@]/.test(text.trimStart()) ? "'" + text : text;
+}
+function buildCsvRow(arr) { return arr.map(v => '"' + csvSafeValue(v).replace(/"/g, '""') + '"').join(','); }
+function downloadCsv(filename, rows) {
+  const csv = '\ufeff' + rows.join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
 function getFilteredExportData() { return filteredDashboardData; }
 function exportCSV(exportAll = false) {
   const source = exportAll ? globalData : getFilteredExportData();
   if(!source.length) return showToast('Tidak ada data untuk diexport', 'error');
   const headers = Object.keys(source[0]);
-  const csv = [buildCsvRow(headers), ...source.map(row => buildCsvRow(headers.map(h => row[h] ?? '')))].join('\n');
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = (exportAll ? 'alesha_all_data_' : 'alesha_filtered_data_') + toLocalISO(new Date()) + '.csv'; a.click(); URL.revokeObjectURL(url); showToast((exportAll ? 'Semua data' : 'Data filter aktif') + ' berhasil diexport ke CSV', 'success');
+  const rows = [buildCsvRow(headers), ...source.map(row => buildCsvRow(headers.map(h => row[h] ?? '')))];
+  downloadCsv((exportAll ? 'alesha_all_data_' : 'alesha_filtered_data_') + toLocalISO(new Date()) + '.csv', rows);
+  showToast((exportAll ? 'Semua data' : 'Data filter aktif') + ' berhasil diexport ke CSV', 'success');
 }
 function exportCustomerCSV() {
   const source = filteredCustArray.length ? filteredCustArray : currentCustArray;
   if(!source.length) return showToast('Tidak ada data pelanggan', 'error');
   const headers = ['Nama','No HP','Wilayah','Treatment Terakhir','Total Transaksi','Jumlah Kunjungan'];
-  const rows = source.map(c => [c.nama, c.hp, c.wilayah, kategorikan(c.lastTx), c.totalSpend, c.count]);
-  const csv = [buildCsvRow(headers), ...rows.map(buildCsvRow)].join('\n');
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'alesha_customers_' + toLocalISO(new Date()) + '.csv'; a.click(); URL.revokeObjectURL(url); showToast('Database pelanggan diexport', 'success');
+  const rows = [buildCsvRow(headers), ...source.map(c => buildCsvRow([c.nama, c.hp, c.wilayah, kategorikan(c.lastTx), c.totalSpend, c.count]))];
+  downloadCsv('alesha_customers_' + toLocalISO(new Date()) + '.csv', rows);
+  showToast('Database pelanggan diexport', 'success');
 }
 dom.customerSearch()?.addEventListener('input', () => { currentPage = 1; applyCustomerTools(); });
 dom.customerSort()?.addEventListener('change', () => { currentPage = 1; applyCustomerTools(); });
