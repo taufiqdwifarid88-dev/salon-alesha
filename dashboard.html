@@ -837,12 +837,20 @@ function toggleAutoRefresh(element) {
 function getFilterPeriod(data) {
   const startInput = document.getElementById('filterStart').value;
   const endInput = document.getElementById('filterEnd').value;
-  if (startInput && endInput) return { start: parseDateSafe(startInput), end: parseDateSafe(endInput) };
-  if (!data.length) {
+  const dates = data.map(d => parseDateSafe(d.Tanggal || d.tanggal)).filter(Boolean).sort((a,b) => a - b);
+  if (startInput || endInput) {
+    const today = new Date();
+    const firstDate = dates[0] || today;
+    const lastDate = dates[dates.length - 1] || today;
+    return {
+      start: startInput ? parseDateSafe(startInput) : new Date(firstDate.getFullYear(), firstDate.getMonth(), firstDate.getDate()),
+      end: endInput ? parseDateSafe(endInput) : new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate())
+    };
+  }
+  if (!dates.length) {
     const today = new Date();
     return { start: new Date(today.getFullYear(), today.getMonth(), 1), end: today };
   }
-  const dates = data.map(d => parseDateSafe(d.Tanggal || d.tanggal)).filter(Boolean).sort((a,b) => a - b);
   return { start: new Date(dates[0].getFullYear(), dates[0].getMonth(), dates[0].getDate()), end: new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate()) };
 }
 function shiftMonth(date, deltaMonths) {
@@ -981,7 +989,7 @@ function renderDashboard(data, period) {
   if(healthScore >= 90) { statusEl.textContent = 'Excellent Performance'; statusEl.className = 'text-sm font-bold text-emerald-500 dark:text-emerald-400'; }
   else if(healthScore >= 75) { statusEl.textContent = 'Good Performance'; statusEl.className = 'text-sm font-bold text-blue-500 dark:text-blue-400'; }
   else { statusEl.textContent = 'Needs Attention'; statusEl.className = 'text-sm font-bold text-amber-500 dark:text-amber-400'; }
-  currentCustArray = Array.from(aggregateCustomers(globalData).values(), customer => ({...customer}));
+  currentCustArray = Array.from(aggregateCustomers(data).values(), customer => ({...customer}));
   currentPage = 1;
   applyCustomerTools();
   renderTopCustomers(Array.from(custMap.values()).sort((a,b) => b.totalSpend - a.totalSpend).slice(0,5));
