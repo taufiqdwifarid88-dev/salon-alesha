@@ -127,6 +127,8 @@ def fetch_transaksi(sheets_url: str) -> list[dict]:
 def ambil_transaksi_hari_ini(data: list[dict], target_date: date) -> list[dict]:
     hasil = []
     for d in data:
+        if not isinstance(d, dict):
+            continue
         tgl = parse_tanggal_wib(d.get("Tanggal") or d.get("tanggal"))
         if tgl != target_date:
             continue
@@ -228,6 +230,8 @@ def susun_pesan(rows: list[dict], target_date: date, nama_salon: str) -> str:
 
 def kirim_fonnte(token: str, target: str, pesan: str, rahasia: list[str]) -> None:
     target_clean = ",".join(part.strip() for part in target.split(",") if part.strip())
+    if not target_clean:
+        raise RuntimeError("TARGET_WA tidak berisi nomor atau ID grup WhatsApp.")
     payload = urllib.parse.urlencode({
         "target": target_clean,
         "message": pesan,
@@ -255,13 +259,16 @@ def kirim_fonnte(token: str, target: str, pesan: str, rahasia: list[str]) -> Non
     # Log publik tidak mencetak respons mentah, nomor WA, atau isi pesan
     try:
         parsed = json.loads(body)
-        if parsed.get("status") is False:
-            reason = samarkan_sensitif(parsed.get("reason", "pengiriman ditolak"), rahasia)
-            raise RuntimeError(f"Fonnte menolak pengiriman: {reason}")
-    except json.JSONDecodeError:
-        pass
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise RuntimeError("Fonnte memberi respons yang bukan JSON valid; status pengiriman tidak dapat dipastikan.") from e
 
-    print(f"Rekap WA berhasil dikirim (HTTP {status_code}).")
+    if not isinstance(parsed, dict):
+        raise RuntimeError("Fonnte memberi format respons yang tidak dikenal; status pengiriman tidak dapat dipastikan.")
+    if parsed.get("status") is not True:
+        reason = samarkan_sensitif(parsed.get("reason", "pengiriman ditolak"), rahasia)
+        raise RuntimeError(f"Fonnte menolak pengiriman: {reason}")
+
+    print(f"Rekap WA diterima Fonnte untuk antrean (HTTP {status_code}); status terkirim ke WhatsApp belum dikonfirmasi.")
 
 
 def main() -> None:
@@ -273,6 +280,8 @@ def main() -> None:
 
     if not sheets_url or not fonnte_token or not target_wa:
         raise SystemExit("ERROR: Secrets SHEETS_URL, FONNTE_TOKEN, dan TARGET_WA wajib diisi.")
+    if not nama_salon:
+        nama_salon = "Alesha Salon"
 
     rahasia = [sheets_url, fonnte_token, target_wa] + [
         part.strip() for part in target_wa.split(",") if part.strip()

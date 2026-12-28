@@ -12,6 +12,7 @@ on:
 jobs:
   kirim-rekap:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Ambil file repository
         uses: actions/checkout@v4
