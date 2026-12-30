@@ -3,14 +3,19 @@ name: Rekap Penjualan Harian WA
 permissions:
   contents: read
 
+concurrency:
+  group: rekap-penjualan-harian-wa-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   schedule:
     # 21:00 WIB = 14:00 UTC
     - cron: '0 14 * * *'
-  workflow_dispatch:
 
 jobs:
   kirim-rekap:
+    # A rerun can otherwise send the same daily report a second time.
+    if: github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

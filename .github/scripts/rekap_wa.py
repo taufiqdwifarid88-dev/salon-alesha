@@ -5,7 +5,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time as daytime, timedelta, timezone
 
 WIB = timezone(timedelta(hours=7))
 
@@ -287,7 +287,12 @@ def main() -> None:
         part.strip() for part in target_wa.split(",") if part.strip()
     ]
 
-    today_wib = datetime.now(WIB).date()
+    now_wib = datetime.now(WIB)
+    today_wib = now_wib.date()
+    # GitHub scheduled workflows can start late. Keep a delayed run aligned
+    # with the most recent 21:00 WIB reporting boundary instead of tomorrow.
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and now_wib.time() < daytime(21, 0):
+        today_wib -= timedelta(days=1)
     data = fetch_transaksi(sheets_url)
     print("Data transaksi berhasil diambil.")
 
