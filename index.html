@@ -1135,45 +1135,132 @@ function getReportPeriodLabel() {
   }
   if (currentFilter === 'kalender') {
     const value = $('filterTgl').value;
-    return value ? formatTglID(value) : 'tanggal yang dipilih';
+    return value ? formatTglID(value) : 'tanggal belum dipilih';
   }
   return 'semua data';
 }
 
+function readReportAmount(record, keys) {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(record || {}, key)) continue;
+    const raw = record[key];
+    if (raw === null || raw === undefined || (typeof raw === 'string' && !raw.trim())) return null;
+    if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 && Number.isSafeInteger(Math.round(raw)) ? Math.round(raw) : null;
+    const text = String(raw).trim();
+    if (text.includes('-')) return null;
+    const digits = text.replace(/[^0-9]/g, '');
+    const value = digits ? Number(digits) : null;
+    return value !== null && Number.isSafeInteger(value) ? value : null;
+  }
+  return null;
+}
+function getFilteredReportTransactions() {
+  const todayWIB = getTodayWIB();
+  const q = ($('searchInp')?.value || '').toLowerCase().trim();
+  let filtered = dTransaksi.filter(t => t && typeof t === 'object' && !Array.isArray(t));
+  if (currentFilter === 'hari_ini') {
+    filtered = filtered.filter(t => parseISO(t.Tanggal || t.tanggal) === todayWIB);
+  } else if (currentFilter === 'bulan') {
+    const month = $('filterBulan').value, year = $('filterTahun').value;
+    filtered = filtered.filter(t => parseISO(t.Tanggal || t.tanggal).startsWith(`${year}-${month}`));
+  } else if (currentFilter === 'kalender') {
+    const date = $('filterTgl').value;
+    filtered = date ? filtered.filter(t => parseISO(t.Tanggal || t.tanggal) === date) : [];
+  }
+  if (q) filtered = filtered.filter(t =>
+    String(t.Pelanggan || t.pelanggan || '').toLowerCase().includes(q) ||
+    String(t.Treatment || t.layanan || '').toLowerCase().includes(q) ||
+    String(t['ID Nota'] || t.idNota || '').toLowerCase().includes(q)
+  );
+  return filtered.slice().reverse();
+}
+
+function buatPesanLaporanWA(transactions) {
+  const rows = Array.isArray(transactions) ? transactions : [];
+  const amounts = rows.map(t => readReportAmount(t, ['Total Akhir', 'totalAkhir']));
+  const discounts = rows.map(t => readReportAmount(t, ['Diskon', 'diskon']));
+  const allNetKnown = amounts.every(value => value !== null);
+  const allDiscountKnown = discounts.every(value => value !== null);
+  const netTotal = allNetKnown ? amounts.reduce((sum, value) => sum + value, 0) : null;
+  const discountTotal = allDiscountKnown ? discounts.reduce((sum, value) => sum + value, 0) : null;
+  const grossTotal = netTotal !== null && discountTotal !== null ? netTotal + discountTotal : null;
+  const lines = [
+    '*LAPORAN PENJUALAN — SALON ALESHA*',
+    `Periode: ${getReportPeriodLabel()}`,
+    `Transaksi: ${rows.length}`
+  ];
+  if (netTotal === null) {
+    lines.push('Omzet bersih: data total tidak lengkap', 'Rata-rata/transaksi: tidak tersedia');
+  } else {
+    if (grossTotal !== null) lines.push(`Omzet kotor: Rp ${formatRp(grossTotal)}`);
+    if (discountTotal !== null) lines.push(`Total diskon: Rp ${formatRp(discountTotal)}`);
+    lines.push(`*Omzet bersih: Rp ${formatRp(netTotal)}*`);
+    lines.push(`Rata-rata/transaksi: Rp ${formatRp(rows.length ? Math.round(netTotal / rows.length) : 0)}`);
+  }
+  if (!rows.length) {
+    lines.push('', 'Belum ada transaksi pada periode ini.');
+    return lines.join('\n');
+  }
+  const services = new Map();
+  rows.forEach((record, index) => {
+    const name = String(record.Treatment || record.layanan || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!name) return;
+    const item = services.get(name) || { count: 0, revenue: 0 };
+    item.count += 1;
+    if (allNetKnown) item.revenue += amounts[index];
+    services.set(name, item);
+  });
+  const topServices = [...services.entries()].sort((a, b) => b[1].count - a[1].count || b[1].revenue - a[1].revenue).slice(0, 3);
+  if (topServices.length) {
+    lines.push('', '*Layanan teratas*');
+    topServices.forEach(([name, item]) => {
+      lines.push(`• ${name}: ${allNetKnown ? `${item.count}x · Rp ${formatRp(item.revenue)}` : `${item.count}x`}`);
+    });
+  }
+  const methods = new Map();
+  rows.forEach((record, index) => {
+    const name = String(record['Metode Pembayaran'] || record.metodeBayar || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!name) return;
+    const item = methods.get(name) || { count: 0, revenue: 0 };
+    item.count += 1;
+    if (allNetKnown) item.revenue += amounts[index];
+    methods.set(name, item);
+  });
+  if (methods.size) {
+    lines.push('', '*Metode pembayaran*');
+    [...methods.entries()].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], 'id')).forEach(([name, item]) => {
+      lines.push(`• ${name}: ${allNetKnown ? `${item.count} transaksi · Rp ${formatRp(item.revenue)}` : `${item.count} transaksi`}`);
+    });
+  }
+  return lines.join('\n');
+}
+
 function kirimLaporanWA() {
-  const period = getReportPeriodLabel();
   const status = $('reportSendStatus');
-  const total = $('txtOmset').textContent;
-  const tx = $('statTx').textContent.replace(/\s+/g, ' ').trim();
-  const average = $('statAvg').textContent.replace(/\s+/g, ' ').trim();
-  const message = [
-    `Laporan Salon Alesha — ${period}`,
-    `Omzet: ${total}`,
-    tx,
-    average
-  ].join('\n');
+  const button = $('btnKirimLaporanWa');
+  if (button.disabled) return;
+  const message = buatPesanLaporanWA(getFilteredReportTransactions());
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-
-  window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+  button.disabled = true;
+  const tab = window.open(whatsappUrl, '_blank');
+  if (tab) tab.opener = null;
   status.dataset.state = 'loading';
-  status.textContent = 'WhatsApp dibuka dengan laporan terisi. Menyalin laporan…';
-
+  status.textContent = tab ? 'WhatsApp dibuka dengan laporan terisi. Menyalin laporan…' : 'Popup WhatsApp diblokir. Menyalin laporan…';
   if (!navigator.clipboard || !navigator.clipboard.writeText) {
     status.dataset.state = 'error';
-    status.textContent = 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.';
+    status.textContent = tab ? 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.' : 'Popup diblokir dan browser tidak mengizinkan penyalinan otomatis.';
+    button.disabled = false;
     return;
   }
-
   navigator.clipboard.writeText(message).then(() => {
     status.dataset.state = 'success';
-    status.textContent = 'Laporan disalin dan dibuka di WhatsApp. Pilih chat tujuan, periksa pesannya, lalu tekan Kirim.';
+    status.textContent = tab ? 'Laporan disalin dan dibuka di WhatsApp. Pilih chat tujuan, periksa pesannya, lalu tekan Kirim.' : 'Laporan disalin. Buka WhatsApp dan tempelkan ke chat tujuan setelah diperiksa.';
     showToast('Laporan disalin dan siap ditinjau di WhatsApp.', 'success');
   }).catch(() => {
     status.dataset.state = 'error';
-    status.textContent = 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.';
-  });
+    status.textContent = tab ? 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.' : 'Popup diblokir dan browser tidak mengizinkan penyalinan otomatis.';
+  }).finally(() => { button.disabled = false; });
 }
-
 /* RESET FORM */
 function resetForm() {
   ['inpNama','inpHp','inpCatatan','inpHarga','inpDiskon','inpBayar'].forEach(id=>$(id).value='');
@@ -1233,37 +1320,22 @@ async function muatData(showFeedback=false) {
 /* RENDER RIWAYAT */
 function renderRiwayat() {
   const listEl=  $('listRiwayat');
-  const todayWIB=getTodayWIB();
-  const q=($('searchInp')?.value||'').toLowerCase().trim();
-
-  let filtered=dTransaksi.slice(), label='Total Omset';
-
-  if (currentFilter==='hari_ini') {
-    filtered=filtered.filter(t=>parseISO(t.Tanggal)===todayWIB);
-    label='Omset Hari Ini';
-  } else if (currentFilter==='bulan') {
-    const bln=$('filterBulan').value, thn=$('filterTahun').value;
-    filtered=filtered.filter(t=>parseISO(t.Tanggal).startsWith(`${thn}-${bln}`));
-    label=`Omset ${$('filterBulan').options[$('filterBulan').selectedIndex].text} ${thn}`;
-  } else if (currentFilter==='kalender') {
-    const val=$('filterTgl').value;
-    if (val) { filtered=filtered.filter(t=>parseISO(t.Tanggal)===val); label=`Omset ${val.split('-').reverse().join('/')}`; }
-  }
-
-  if (q) filtered=filtered.filter(t=>
-    String(t.Pelanggan||'').toLowerCase().includes(q)||
-    String(t.Treatment||'').toLowerCase().includes(q)||
-    String(t["ID Nota"]||'').toLowerCase().includes(q)
-  );
-
-  const sorted=filtered.slice().reverse();
-  const total=sorted.reduce((s,t)=>s+clean(t["Total Akhir"]),0);
+  let label = 'Total Omset';
+  if (currentFilter === 'hari_ini') label = 'Omset Hari Ini';
+  else if (currentFilter === 'bulan') label = `Omset ${$('filterBulan').options[$('filterBulan').selectedIndex].text} ${$('filterTahun').value}`;
+  else if (currentFilter === 'kalender' && $('filterTgl').value) label = `Omset ${$('filterTgl').value.split('-').reverse().join('/')}`;
+  const sorted = getFilteredReportTransactions();
+  const amounts = sorted.map(t => readReportAmount(t, ['Total Akhir', 'totalAkhir']));
+  const completeNet = amounts.every(value => value !== null);
+  const total = completeNet ? amounts.reduce((sum, value) => sum + value, 0) : null;
 
   $('labelOmset').innerHTML=`<i class="fa-solid fa-sack-dollar" style="margin-right:.35rem;"></i>${esc(label)}`;
-  $('reportSendContext').textContent=`Laporan ${getReportPeriodLabel()} · ${sorted.length} transaksi · ${formatRp(total)}.`;
-  $('txtOmset').textContent='Rp '+formatRp(total);
+  $('reportSendContext').textContent = total === null
+    ? `Laporan ${getReportPeriodLabel()} · ${sorted.length} transaksi · data omzet bersih tidak lengkap.`
+    : `Laporan ${getReportPeriodLabel()} · ${sorted.length} transaksi · omzet bersih Rp ${formatRp(total)}.`;
+  $('txtOmset').textContent = total === null ? '—' : 'Rp ' + formatRp(total);
   $('statTx').innerHTML=`<i class="fa-solid fa-receipt" style="font-size:.625rem;"></i>${sorted.length} transaksi`;
-  $('statAvg').innerHTML=`<i class="fa-solid fa-chart-simple" style="font-size:.625rem;"></i>${sorted.length?'Avg Rp '+formatRp(Math.round(total/sorted.length)):'Avg Rp 0'}`;
+  $('statAvg').innerHTML=`<i class="fa-solid fa-chart-simple" style="font-size:.625rem;"></i>${total === null ? 'Avg tidak tersedia' : 'Avg Rp ' + formatRp(sorted.length ? Math.round(total/sorted.length) : 0)}`;
 
   if (!sorted.length) {
     listEl.innerHTML=`<div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><p style="font-size:.875rem;font-weight:700;color:var(--ink-muted);">Data tidak ditemukan</p><p style="font-size:.75rem;color:var(--ink-faint);">Coba ubah filter atau tanggal</p></div>`;
@@ -1273,7 +1345,7 @@ function renderRiwayat() {
   const tampil = sorted.slice(0, renderLimit);
   const frag=document.createDocumentFragment();
   tampil.forEach((t,i)=>{
-    const nilai=clean(t["Total Akhir"]);
+    const nilai=readReportAmount(t, ['Total Akhir', 'totalAkhir']) ?? 0;
     const metode=String(t["Metode Pembayaran"]||t["metodeBayar"]||'Cash');
     const isQris=metode==='QRIS';
     const mColor=isQris?'#60a5fa':'#34d399', mBg=isQris?'rgba(96,165,250,.12)':'rgba(52,211,153,.12)', mIcon=isQris?'fa-qrcode':'fa-money-bill-wave';
