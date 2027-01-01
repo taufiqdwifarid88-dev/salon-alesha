@@ -489,11 +489,11 @@
 
       <div class="card" style="padding:1.25rem;">
         <p style="font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--ink);margin-bottom:.35rem;">
-          <i class="fa-brands fa-whatsapp" style="color:#16a34a;margin-right:.35rem;"></i>Kirim Laporan ke Grup WhatsApp
+          <i class="fa-brands fa-whatsapp" style="color:#16a34a;margin-right:.35rem;"></i>Siapkan Laporan WhatsApp
         </p>
         <p id="reportSendContext" style="font-size:.75rem;color:var(--ink-muted);line-height:1.5;">Laporan mengikuti filter aktif.</p>
         <button type="button" class="btn-report-wa" id="btnKirimLaporanWa" onclick="kirimLaporanWA()" style="margin-top:.875rem;">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span id="btnKirimLaporanWaText">Kirim Laporan ke Grup</span>
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span id="btnKirimLaporanWaText">Salin & Buka WhatsApp</span>
         </button>
         <p id="reportSendStatus" class="report-send-status" role="status" aria-live="polite"></p>
       </div>
@@ -601,12 +601,6 @@ let toastTimer    = null;
 let renderLimit   = 30;
 const RENDER_STEP = 30;
 let pendingNota   = null;
-let isSendingReport = false;
-let lastReportSend = null;
-// Configure only the Apps Script URL and request secret here. Never put the
-// Fonnte token or destination number in this page.
-const REPORT_SEND_ENDPOINT = '';
-const REPORT_SEND_SECRET = '';
 
 /* HELPERS */
 const $ = id => document.getElementById(id);
@@ -1147,57 +1141,36 @@ function getReportPeriodLabel() {
 }
 
 function kirimLaporanWA() {
-  if (isSendingReport) return;
   const period = getReportPeriodLabel();
   const status = $('reportSendStatus');
-  const button = $('btnKirimLaporanWa');
-  const buttonText = $('btnKirimLaporanWaText');
-  const now = Date.now();
-  if (lastReportSend && lastReportSend.period === period && now - lastReportSend.at < 30000) {
-    status.dataset.state = 'error';
-    status.textContent = 'Laporan untuk periode ini baru saja dikirim. Tunggu 30 detik sebelum mencoba lagi untuk menghindari pesan ganda.';
-    return;
-  }
-  if (!REPORT_SEND_ENDPOINT) {
-    status.dataset.state = 'error';
-    status.textContent = 'Pengiriman belum dikonfigurasi. Admin perlu memasang endpoint Apps Script dan mengisi URL serta kunci akses laporan.';
-    return;
-  }
-
   const total = $('txtOmset').textContent;
-  const tx = $('statTx').textContent.trim();
-  const context = `Kirim laporan ${period}: ${total}, ${tx}, ke grup WhatsApp yang dikonfigurasi?`;
-  if (!window.confirm(context)) return;
+  const tx = $('statTx').textContent.replace(/\s+/g, ' ').trim();
+  const average = $('statAvg').textContent.replace(/\s+/g, ' ').trim();
+  const message = [
+    `Laporan Salon Alesha — ${period}`,
+    `Omzet: ${total}`,
+    tx,
+    average
+  ].join('\n');
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
 
-  isSendingReport = true;
-  button.disabled = true;
-  button.setAttribute('aria-busy', 'true');
-  buttonText.textContent = 'Mengirim laporan…';
+  window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
   status.dataset.state = 'loading';
-  status.textContent = `Mengirim laporan ${period} ke grup WhatsApp…`;
-  const payload = currentFilter === 'bulan'
-    ? { action: 'sendDailyReport', month: `${$('filterTahun').value}-${$('filterBulan').value}`, secret: REPORT_SEND_SECRET }
-    : { action: 'sendDailyReport', date: currentFilter === 'kalender' ? $('filterTgl').value : getTodayWIB(), secret: REPORT_SEND_SECRET };
+  status.textContent = 'WhatsApp dibuka dengan laporan terisi. Menyalin laporan…';
 
-  fetchDenganBatas(REPORT_SEND_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
-  }, 30000).then(async response => {
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result || result.ok !== true) throw new Error(result && result.error || 'Server tidak mengonfirmasi pengiriman.');
-    lastReportSend = { period, at: Date.now() };
-    status.dataset.state = 'success';
-    status.textContent = `Laporan ${period} diterima Fonnte untuk antrean. Status terkirim ke WhatsApp belum dikonfirmasi.`;
-    showToast('Laporan diterima Fonnte untuk antrean.', 'success');
-  }).catch(error => {
+  if (!navigator.clipboard || !navigator.clipboard.writeText) {
     status.dataset.state = 'error';
-    status.textContent = `Gagal mengirim laporan: ${error.message || 'periksa koneksi dan konfigurasi lalu coba lagi.'}`;
-  }).finally(() => {
-    isSendingReport = false;
-    button.disabled = false;
-    button.removeAttribute('aria-busy');
-    buttonText.textContent = 'Kirim Laporan ke Grup';
+    status.textContent = 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.';
+    return;
+  }
+
+  navigator.clipboard.writeText(message).then(() => {
+    status.dataset.state = 'success';
+    status.textContent = 'Laporan disalin dan dibuka di WhatsApp. Pilih chat tujuan, periksa pesannya, lalu tekan Kirim.';
+    showToast('Laporan disalin dan siap ditinjau di WhatsApp.', 'success');
+  }).catch(() => {
+    status.dataset.state = 'error';
+    status.textContent = 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.';
   });
 }
 
