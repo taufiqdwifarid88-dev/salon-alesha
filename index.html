@@ -1175,64 +1175,90 @@ function getFilteredReportTransactions() {
   return filtered.slice().reverse();
 }
 
+function getReportDateLabel() {
+  if (currentFilter === 'hari_ini') return formatReportDate(getTodayWIB());
+  if (currentFilter === 'kalender') {
+    const date = $('filterTgl')?.value;
+    return date ? formatReportDate(date) : 'Tanggal belum dipilih';
+  }
+  return getReportPeriodLabel();
+}
+
+function formatReportDate(value) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return String(value || 'Tanggal tidak tersedia');
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function getReportCustomerKey(record) {
+  const phone = record['No WA'] || record['No WhatsApp'] || record['no WA'] || record.noWa || record.hp || record.Kontak || '';
+  const normalizedPhone = normalizePhone(phone);
+  if (normalizedPhone) return `phone:${normalizedPhone}`;
+  const name = String(record.Pelanggan || record.pelanggan || '').trim().toLocaleLowerCase('id-ID');
+  return name ? `name:${name}` : null;
+}
+
 function buatPesanLaporanWA(transactions) {
   const rows = Array.isArray(transactions) ? transactions : [];
   const amounts = rows.map(t => readReportAmount(t, ['Total Akhir', 'totalAkhir']));
-  const discounts = rows.map(t => readReportAmount(t, ['Diskon', 'diskon']));
   const allNetKnown = amounts.every(value => value !== null);
-  const allDiscountKnown = discounts.every(value => value !== null);
   const netTotal = allNetKnown ? amounts.reduce((sum, value) => sum + value, 0) : null;
-  const discountTotal = allDiscountKnown ? discounts.reduce((sum, value) => sum + value, 0) : null;
-  const grossTotal = netTotal !== null && discountTotal !== null ? netTotal + discountTotal : null;
+  const customers = new Set(rows.map(getReportCustomerKey).filter(Boolean));
   const lines = [
-    '*LAPORAN PENJUALAN — SALON ALESHA*',
-    `Periode: ${getReportPeriodLabel()}`,
-    `Transaksi: ${rows.length}`
+    '*REKAP PENJUALAN HARIAN*',
+    'Alesha Salon',
+    `Tanggal: ${getReportDateLabel()}`,
+    '--------------------------------'
   ];
-  if (netTotal === null) {
-    lines.push('Omzet bersih: data total tidak lengkap', 'Rata-rata/transaksi: tidak tersedia');
-  } else {
-    if (grossTotal !== null) lines.push(`Omzet kotor: Rp ${formatRp(grossTotal)}`);
-    if (discountTotal !== null) lines.push(`Total diskon: Rp ${formatRp(discountTotal)}`);
-    lines.push(`*Omzet bersih: Rp ${formatRp(netTotal)}*`);
-    lines.push(`Rata-rata/transaksi: Rp ${formatRp(rows.length ? Math.round(netTotal / rows.length) : 0)}`);
-  }
   if (!rows.length) {
-    lines.push('', 'Belum ada transaksi pada periode ini.');
+    lines.push('Tidak ada transaksi pada periode ini.');
     return lines.join('\n');
   }
+
+  lines.push(
+    `Total Omzet: ${netTotal === null ? 'data total tidak lengkap' : `Rp ${formatRp(netTotal)}`}`,
+    `Total Transaksi: ${rows.length} transaksi`,
+    `Total Customer: ${customers.size} customer`,
+    `Rata-rata / Tx: ${netTotal === null ? 'tidak tersedia' : `Rp ${formatRp(Math.round(netTotal / rows.length))}`}`
+  );
+
   const services = new Map();
-  rows.forEach((record, index) => {
-    const name = String(record.Treatment || record.layanan || '').replace(/\s+/g, ' ').trim().slice(0, 100);
-    if (!name) return;
-    const item = services.get(name) || { count: 0, revenue: 0 };
-    item.count += 1;
-    if (allNetKnown) item.revenue += amounts[index];
-    services.set(name, item);
+  rows.forEach(record => {
+    const name = String(record.Treatment ?? record.layanan ?? '');
+    if (!name.trim()) return;
+    services.set(name, (services.get(name) || 0) + 1);
   });
-  const topServices = [...services.entries()].sort((a, b) => b[1].count - a[1].count || b[1].revenue - a[1].revenue).slice(0, 3);
-  if (topServices.length) {
-    lines.push('', '*Layanan teratas*');
-    topServices.forEach(([name, item]) => {
-      lines.push(`• ${name}: ${allNetKnown ? `${item.count}x · Rp ${formatRp(item.revenue)}` : `${item.count}x`}`);
-    });
-  }
-  const methods = new Map();
+  lines.push('', 'Rekap Layanan Hari Ini:');
+  if (services.size) [...services.entries()].forEach(([name, count]) => lines.push(`- ${name}: ${count}x`));
+  else lines.push('- Layanan tidak tercatat');
+
+  lines.push('', 'Detail Customer & Layanan:');
   rows.forEach((record, index) => {
-    const name = String(record['Metode Pembayaran'] || record.metodeBayar || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!name) return;
-    const item = methods.get(name) || { count: 0, revenue: 0 };
-    item.count += 1;
-    if (allNetKnown) item.revenue += amounts[index];
-    methods.set(name, item);
+    const rawCustomer = String(record.Pelanggan ?? record.pelanggan ?? '');
+    const customer = rawCustomer.trim() ? rawCustomer : 'Nama tidak tercatat';
+    const time = formatJamTransaksi(record.Jam);
+    const rawService = String(record.Treatment ?? record.layanan ?? '');
+    const service = rawService.trim() ? rawService : 'Layanan tidak tercatat';
+    const amount = amounts[index] === null ? 'total tidak tersedia' : `Rp ${formatRp(amounts[index])}`;
+    lines.push(`${index + 1}. ${customer}${time ? ` (${time})` : ''} - ${service} - ${amount}`);
   });
-  if (methods.size) {
-    lines.push('', '*Metode pembayaran*');
-    [...methods.entries()].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], 'id')).forEach(([name, item]) => {
-      lines.push(`• ${name}: ${allNetKnown ? `${item.count} transaksi · Rp ${formatRp(item.revenue)}` : `${item.count} transaksi`}`);
-    });
-  }
   return lines.join('\n');
+}
+
+function showReportCopyFallback(status, message) {
+  let fallback = $('reportCopyFallback');
+  if (!fallback) {
+    fallback = document.createElement('textarea');
+    fallback.id = 'reportCopyFallback';
+    fallback.readOnly = true;
+    fallback.setAttribute('aria-label', 'Laporan lengkap untuk disalin');
+    fallback.style.cssText = 'display:block;width:100%;min-height:10rem;margin-top:.5rem;padding:.5rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);color:var(--ink);font:inherit;white-space:pre-wrap;';
+    status.insertAdjacentElement('afterend', fallback);
+  }
+  fallback.value = message;
+  fallback.focus();
+  fallback.select();
 }
 
 function kirimLaporanWA() {
@@ -1240,25 +1266,33 @@ function kirimLaporanWA() {
   const button = $('btnKirimLaporanWa');
   if (button.disabled) return;
   const message = buatPesanLaporanWA(getFilteredReportTransactions());
-  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+  $('reportCopyFallback')?.remove();
+  const useClipboardPaste = encodeURIComponent(message).length > 1800;
+  const whatsappUrl = useClipboardPaste ? 'https://wa.me/' : 'https://wa.me/?text=' + encodeURIComponent(message);
   button.disabled = true;
   const tab = window.open(whatsappUrl, '_blank');
   if (tab) tab.opener = null;
   status.dataset.state = 'loading';
-  status.textContent = tab ? 'WhatsApp dibuka dengan laporan terisi. Menyalin laporan…' : 'Popup WhatsApp diblokir. Menyalin laporan…';
+  status.textContent = tab
+    ? (useClipboardPaste ? 'Menyalin laporan lengkap; tempelkan ke chat WhatsApp yang dipilih.' : 'WhatsApp dibuka dengan laporan terisi. Menyalin laporan…')
+    : 'Popup WhatsApp diblokir. Menyalin laporan…';
   if (!navigator.clipboard || !navigator.clipboard.writeText) {
     status.dataset.state = 'error';
-    status.textContent = tab ? 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.' : 'Popup diblokir dan browser tidak mengizinkan penyalinan otomatis.';
+    status.textContent = 'Browser tidak mengizinkan penyalinan otomatis. Salin laporan lengkap dari kotak berikut, lalu tempelkan di WhatsApp.';
+    showReportCopyFallback(status, message);
     button.disabled = false;
     return;
   }
   navigator.clipboard.writeText(message).then(() => {
     status.dataset.state = 'success';
-    status.textContent = tab ? 'Laporan disalin dan dibuka di WhatsApp. Pilih chat tujuan, periksa pesannya, lalu tekan Kirim.' : 'Laporan disalin. Buka WhatsApp dan tempelkan ke chat tujuan setelah diperiksa.';
+    status.textContent = tab
+      ? (useClipboardPaste ? 'Laporan lengkap disalin. Pilih chat WhatsApp, tempelkan laporan, periksa, lalu tekan Kirim.' : 'Laporan disalin dan dibuka di WhatsApp. Pilih chat tujuan, periksa pesannya, lalu tekan Kirim.')
+      : 'Laporan disalin. Buka WhatsApp dan tempelkan ke chat tujuan setelah diperiksa.';
     showToast('Laporan disalin dan siap ditinjau di WhatsApp.', 'success');
   }).catch(() => {
     status.dataset.state = 'error';
-    status.textContent = tab ? 'Laporan sudah terisi di WhatsApp, tetapi browser tidak mengizinkan penyalinan otomatis.' : 'Popup diblokir dan browser tidak mengizinkan penyalinan otomatis.';
+    status.textContent = 'Penyalinan otomatis gagal. Salin laporan lengkap dari kotak berikut, lalu tempelkan di WhatsApp.';
+    showReportCopyFallback(status, message);
   }).finally(() => { button.disabled = false; });
 }
 /* RESET FORM */
