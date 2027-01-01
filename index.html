@@ -603,8 +603,10 @@ const RENDER_STEP = 30;
 let pendingNota   = null;
 let isSendingReport = false;
 let lastReportSend = null;
-// Set this to the protected Apps Script endpoint after server-side setup.
+// Configure only the Apps Script URL and request secret here. Never put the
+// Fonnte token or destination number in this page.
 const REPORT_SEND_ENDPOINT = '';
+const REPORT_SEND_SECRET = '';
 
 /* HELPERS */
 const $ = id => document.getElementById(id);
@@ -1158,7 +1160,7 @@ function kirimLaporanWA() {
   }
   if (!REPORT_SEND_ENDPOINT) {
     status.dataset.state = 'error';
-    status.textContent = 'Pengiriman belum dikonfigurasi. Admin perlu memasang endpoint Apps Script yang menyimpan token Fonnte dan ID grup di Script Properties.';
+    status.textContent = 'Pengiriman belum dikonfigurasi. Admin perlu memasang endpoint Apps Script dan mengisi URL serta kunci akses laporan.';
     return;
   }
 
@@ -1174,8 +1176,8 @@ function kirimLaporanWA() {
   status.dataset.state = 'loading';
   status.textContent = `Mengirim laporan ${period} ke grup WhatsApp…`;
   const payload = currentFilter === 'bulan'
-    ? { action: 'sendDailyReport', month: `${$('filterTahun').value}-${$('filterBulan').value}` }
-    : { action: 'sendDailyReport', date: currentFilter === 'kalender' ? $('filterTgl').value : getTodayWIB() };
+    ? { action: 'sendDailyReport', month: `${$('filterTahun').value}-${$('filterBulan').value}`, secret: REPORT_SEND_SECRET }
+    : { action: 'sendDailyReport', date: currentFilter === 'kalender' ? $('filterTgl').value : getTodayWIB(), secret: REPORT_SEND_SECRET };
 
   fetchDenganBatas(REPORT_SEND_ENDPOINT, {
     method: 'POST',
