@@ -1,37 +1,19 @@
-name: Rekap Penjualan Harian WA
+name: Manual WhatsApp report delivery
 
 permissions:
   contents: read
 
-concurrency:
-  group: rekap-penjualan-harian-wa-${{ github.ref }}
-  cancel-in-progress: false
-
 on:
-  schedule:
-    # 21:00 WIB = 14:00 UTC
-    - cron: '0 14 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Report date in Asia/Jakarta (YYYY-MM-DD), leave blank for today
+        required: false
+        type: string
 
 jobs:
-  kirim-rekap:
-    # A rerun can otherwise send the same daily report a second time.
-    if: github.run_attempt == 1
+  manual-report-disabled:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
-      - name: Ambil file repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Kirim rekap ke WhatsApp
-        env:
-          SHEETS_URL: ${{ secrets.SHEETS_URL }}
-          FONNTE_TOKEN: ${{ secrets.FONNTE_TOKEN }}
-          TARGET_WA: ${{ secrets.TARGET_WA }}
-          NAMA_SALON: 'Alesha Salon'
-          KIRIM_JIKA_KOSONG: 'true'
-        run: python3 .github/scripts/rekap_wa.py
+      - run: echo "Automatic delivery is removed. Configure the protected Apps Script endpoint for the reports page."

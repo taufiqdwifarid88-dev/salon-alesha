@@ -258,6 +258,14 @@
     .btn-wa { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .875rem 1rem; border-radius: var(--radius-md); border: none; background: #16a34a; color: #fff; font-family: var(--font-body); font-weight: 800; font-size: .75rem; cursor: pointer; }
     .btn-wa:hover { background: #15803d; }
     .btn-wa:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-report-wa { display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:1rem;border:0;border-radius:var(--radius-lg);background:#16a34a;color:#fff;font-family:var(--font-body);font-size:.875rem;font-weight:800;cursor:pointer;transition:background .2s,transform .2s; }
+    .btn-report-wa:hover:not(:disabled) { background:#15803d;transform:translateY(-1px); }
+    .btn-report-wa:disabled { opacity:.6;cursor:not-allowed; }
+    .report-send-status { min-height:1.25rem;margin-top:.625rem;font-size:.75rem;font-weight:700;line-height:1.5;color:var(--ink-muted); }
+    .report-send-status[data-state="success"] { color:#15803d; }
+    .report-send-status[data-state="error"] { color:#dc2626; }
+    [data-theme="dark"] .report-send-status[data-state="success"] { color:#86efac; }
+    [data-theme="dark"] .report-send-status[data-state="error"] { color:#fca5a5; }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(219,39,119,.35); outline-offset: 2px; }
     @media (max-width: 420px) {
       .modal-actions { grid-template-columns: 1fr; }
@@ -480,6 +488,17 @@
       </div>
 
       <div class="card" style="padding:1.25rem;">
+        <p style="font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--ink);margin-bottom:.35rem;">
+          <i class="fa-brands fa-whatsapp" style="color:#16a34a;margin-right:.35rem;"></i>Kirim Laporan ke Grup WhatsApp
+        </p>
+        <p id="reportSendContext" style="font-size:.75rem;color:var(--ink-muted);line-height:1.5;">Laporan mengikuti filter aktif.</p>
+        <button type="button" class="btn-report-wa" id="btnKirimLaporanWa" onclick="kirimLaporanWA()" style="margin-top:.875rem;">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span id="btnKirimLaporanWaText">Kirim Laporan ke Grup</span>
+        </button>
+        <p id="reportSendStatus" class="report-send-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="card" style="padding:1.25rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;gap:.75rem;">
           <div style="display:flex;align-items:center;gap:.625rem;">
             <div class="icon-box" style="background:var(--surface-3);color:var(--rose-mid);"><i class="fa-solid fa-filter"></i></div>
@@ -582,6 +601,10 @@ let toastTimer    = null;
 let renderLimit   = 30;
 const RENDER_STEP = 30;
 let pendingNota   = null;
+let isSendingReport = false;
+let lastReportSend = null;
+// Set this to the protected Apps Script endpoint after server-side setup.
+const REPORT_SEND_ENDPOINT = '';
 
 /* HELPERS */
 const $ = id => document.getElementById(id);
@@ -1107,6 +1130,75 @@ function setFilter(f) {
   renderRiwayat();
 }
 
+function getReportPeriodLabel() {
+  if (currentFilter === 'hari_ini') return `hari ini (${formatTglID(getTodayWIB())})`;
+  if (currentFilter === 'bulan') {
+    const month = $('filterBulan');
+    const year = $('filterTahun').value;
+    return `${month.options[month.selectedIndex].text} ${year}`;
+  }
+  if (currentFilter === 'kalender') {
+    const value = $('filterTgl').value;
+    return value ? formatTglID(value) : 'tanggal yang dipilih';
+  }
+  return 'semua data';
+}
+
+function kirimLaporanWA() {
+  if (isSendingReport) return;
+  const period = getReportPeriodLabel();
+  const status = $('reportSendStatus');
+  const button = $('btnKirimLaporanWa');
+  const buttonText = $('btnKirimLaporanWaText');
+  const now = Date.now();
+  if (lastReportSend && lastReportSend.period === period && now - lastReportSend.at < 30000) {
+    status.dataset.state = 'error';
+    status.textContent = 'Laporan untuk periode ini baru saja dikirim. Tunggu 30 detik sebelum mencoba lagi untuk menghindari pesan ganda.';
+    return;
+  }
+  if (!REPORT_SEND_ENDPOINT) {
+    status.dataset.state = 'error';
+    status.textContent = 'Pengiriman belum dikonfigurasi. Admin perlu memasang endpoint Apps Script yang menyimpan token Fonnte dan ID grup di Script Properties.';
+    return;
+  }
+
+  const total = $('txtOmset').textContent;
+  const tx = $('statTx').textContent.trim();
+  const context = `Kirim laporan ${period}: ${total}, ${tx}, ke grup WhatsApp yang dikonfigurasi?`;
+  if (!window.confirm(context)) return;
+
+  isSendingReport = true;
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  buttonText.textContent = 'Mengirim laporan…';
+  status.dataset.state = 'loading';
+  status.textContent = `Mengirim laporan ${period} ke grup WhatsApp…`;
+  const payload = currentFilter === 'bulan'
+    ? { action: 'sendDailyReport', month: `${$('filterTahun').value}-${$('filterBulan').value}` }
+    : { action: 'sendDailyReport', date: currentFilter === 'kalender' ? $('filterTgl').value : getTodayWIB() };
+
+  fetchDenganBatas(REPORT_SEND_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  }, 30000).then(async response => {
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result || result.ok !== true) throw new Error(result && result.error || 'Server tidak mengonfirmasi pengiriman.');
+    lastReportSend = { period, at: Date.now() };
+    status.dataset.state = 'success';
+    status.textContent = `Laporan ${period} diterima Fonnte untuk antrean. Status terkirim ke WhatsApp belum dikonfirmasi.`;
+    showToast('Laporan diterima Fonnte untuk antrean.', 'success');
+  }).catch(error => {
+    status.dataset.state = 'error';
+    status.textContent = `Gagal mengirim laporan: ${error.message || 'periksa koneksi dan konfigurasi lalu coba lagi.'}`;
+  }).finally(() => {
+    isSendingReport = false;
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    buttonText.textContent = 'Kirim Laporan ke Grup';
+  });
+}
+
 /* RESET FORM */
 function resetForm() {
   ['inpNama','inpHp','inpCatatan','inpHarga','inpDiskon','inpBayar'].forEach(id=>$(id).value='');
@@ -1193,6 +1285,7 @@ function renderRiwayat() {
   const total=sorted.reduce((s,t)=>s+clean(t["Total Akhir"]),0);
 
   $('labelOmset').innerHTML=`<i class="fa-solid fa-sack-dollar" style="margin-right:.35rem;"></i>${esc(label)}`;
+  $('reportSendContext').textContent=`Laporan ${getReportPeriodLabel()} · ${sorted.length} transaksi · ${formatRp(total)}.`;
   $('txtOmset').textContent='Rp '+formatRp(total);
   $('statTx').innerHTML=`<i class="fa-solid fa-receipt" style="font-size:.625rem;"></i>${sorted.length} transaksi`;
   $('statAvg').innerHTML=`<i class="fa-solid fa-chart-simple" style="font-size:.625rem;"></i>${sorted.length?'Avg Rp '+formatRp(Math.round(total/sorted.length)):'Avg Rp 0'}`;
